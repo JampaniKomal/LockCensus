@@ -1,0 +1,340 @@
+# Answer key: what each Java library asks for, read from its published source code.
+#
+# Format:  program <Maven coordinates>
+#          <algorithm name> | <source file and line> | <flag>
+#
+# Rules used while writing it:
+#  - An algorithm counts when the code in this file asks Java, Bouncy Castle or its own implementation for it by
+#    name, including defaults and every entry of a fixed list. Names that only arrive from outside do not count.
+#  - Work handed to a wrapper in another file is counted with that other file.
+#  - "own" marks an algorithm that the library implements itself.
+#  - "none" means the source asks for no cryptography. These programs test for false alarms.
+
+program com.amazonaws:aws-java-sdk-core:1.12.780
+MD5 | Md5Utils.java:44
+SHA-256 | AbstractAWSSigner.java:65
+HmacSHA1 | SigningAlgorithm.java:24
+HmacSHA256 | SigningAlgorithm.java:25
+
+program commons-io:commons-io:2.18.0
+MD5 | MessageDigestCalculatingInputStream.java:174
+
+program org.apache.commons:commons-lang3:3.17.0
+none
+
+program com.google.auth:google-auth-library-oauth2-http:1.30.1
+SHA256withRSA | OAuth2Utils.java:74
+EC | TokenVerifier.java:415
+RSA | TokenVerifier.java:399
+SHA-256 | DefaultPKCEProvider.java:88
+HmacSHA256 | AwsRequestSigner.java:255
+
+program com.google.code.gson:gson:2.11.0
+none
+
+program com.h2database:h2:2.3.232
+RSA | CipherFactory.java:158
+HmacSHA256 | SHA256.java:90
+SHA-256 | SHA256.java:146
+SHA-1 | HashFunction.java:119
+MD5 | HashFunction.java:79
+SHA-224 | HashFunction.java:81
+SHA-384 | HashFunction.java:83
+SHA-512 | HashFunction.java:84
+SHA3-224 | SHA3.java:43 | own
+SHA3-256 | SHA3.java:52 | own
+SHA3-384 | SHA3.java:61 | own
+SHA3-512 | SHA3.java:70 | own
+AES | AES.java | own
+XTEA | XTEA.java | own
+
+program org.hsqldb:hsqldb:2.7.4
+MD5 | HsqlDatabaseProperties.java:398
+
+program com.fasterxml.jackson.core:jackson-databind:2.18.2
+none
+
+program org.jasypt:jasypt:1.9.3
+PBEWithMD5AndDES | StandardPBEByteEncryptor.java:140
+PBEWithMD5AndTripleDES | StrongTextEncryptor.java:75
+PBEWithHMACSHA512AndAES_256 | AES256TextEncryptor.java:70
+SHA-256 | StrongPasswordEncryptor.java:69
+SHA-1 | RFC2307SHAPasswordEncryptor.java:63
+MD5 | Digester.java:64
+
+program org.eclipse.jetty:jetty-util:12.0.16
+MD5 | Credential.java:211
+DES | UnixCrypt.java | own
+
+program org.apache.kafka:kafka-clients:3.9.0
+SHA-256 | ScramMechanism.java:32
+SHA-512 | ScramMechanism.java:33
+HmacSHA256 | ScramMechanism.java:32
+HmacSHA512 | ScramMechanism.java:33
+RSA | DefaultSslEngineFactory.java:428
+DSA | DefaultSslEngineFactory.java:429
+EC | DefaultSslEngineFactory.java:430
+
+program org.liquibase:liquibase-core:4.30.0
+MD5 | MD5Util.java:30
+
+program org.apache.logging.log4j:log4j-core:2.24.3
+MD5 | NameUtil.java:59
+
+program org.mongodb:mongodb-driver-core:5.2.1
+MD5 | HexUtils.java:54
+SHA-1 | ScramShaAuthenticator.java:149
+SHA-256 | ScramShaAuthenticator.java:154
+HmacSHA1 | ScramShaAuthenticator.java:150
+HmacSHA256 | ScramShaAuthenticator.java:155
+PBKDF2WithHmacSHA1 | ScramShaAuthenticator.java:151
+PBKDF2WithHmacSHA256 | ScramShaAuthenticator.java:156
+
+program com.microsoft.sqlserver:mssql-jdbc:12.8.1.jre11
+AES | SQLServerAeadAes256CbcHmac256Algorithm.java:148
+RSA/ECB/OAEPPadding | SQLServerColumnEncryptionJavaKeyStoreProvider.java:371
+EC | ISQLServerEnclaveProvider.java:377
+ECDH | ISQLServerEnclaveProvider.java:364
+RSA | ISQLServerEnclaveProvider.java:457
+HmacMD5 | NTLMAuthentication.java:308
+HmacSHA256 | SQLServerSecurityUtility.java:77
+SHA-256 | SQLServerColumnEncryptionJavaKeyStoreProvider.java:131
+SHA-1 | SQLServerCertificateUtils.java:425
+RSASSA-PSS | SQLServerVSMEnclaveProvider.java:355
+SHA256withRSA | SQLServerColumnEncryptionJavaKeyStoreProvider.java:138
+RC4 | SQLServerCertificateUtils.java:324
+MD4 | MD4.java | own
+
+program com.mysql:mysql-connector-j:9.1.0
+RSA | ExportControlled.java:253
+SHA-1 | Security.java:90
+SHA-256 | Security.java:142
+SHA256withRSA | ExportControlled.java:292
+RSA/ECB/PKCS1Padding | CachingSha2PasswordPlugin.java:156
+HmacSHA1 | ScramSha1SaslClient.java:51
+HmacSHA256 | ScramSha256SaslClient.java:52
+PBKDF2WithHmacSHA1 | ScramSha1SaslClient.java:52
+PBKDF2WithHmacSHA256 | ScramSha256SaslClient.java:53
+
+program io.netty:netty-handler:4.1.116.Final
+RSA | SslContext.java:1225
+DSA | SslContext.java:1228
+EC | SslContext.java:1231
+AES | ReferenceCountedOpenSslEngine.java:436
+SHA-1 | FingerprintTrustManagerFactory.java:153
+SHA256withECDSA | BouncyCastleSelfSignedCertGenerator.java:72
+SHA256withRSA | BouncyCastleSelfSignedCertGenerator.java:72
+
+program org.apache.pdfbox:pdfbox:3.0.3
+AES | SecurityHandler.java:397
+MD5 | COSWriter.java:1557
+SHA-1 | MessageDigests.java:55
+SHA-256 | MessageDigests.java:71
+SHA-384 | StandardSecurityHandler.java:81
+SHA-512 | StandardSecurityHandler.java:81
+RC2 | PublicKeySecurityHandler.java:474
+RC4 | RC4Cipher.java | own
+
+program org.apache.poi:poi:5.3.0
+RC4 | CipherAlgorithm.java:25
+AES | CipherAlgorithm.java:27
+RC2 | CipherAlgorithm.java:30
+DES | CipherAlgorithm.java:31
+3DES | CipherAlgorithm.java:33
+RSA/ECB/PKCS1Padding | CipherAlgorithm.java:37
+SHA-1 | HashAlgorithm.java:24
+SHA-256 | HashAlgorithm.java:25
+SHA-384 | HashAlgorithm.java:26
+SHA-512 | HashAlgorithm.java:27
+MD5 | HashAlgorithm.java:29
+MD2 | HashAlgorithm.java:31
+MD4 | HashAlgorithm.java:32
+RIPEMD-128 | HashAlgorithm.java:33
+RIPEMD-160 | HashAlgorithm.java:34
+WHIRLPOOL | HashAlgorithm.java:35
+SHA-224 | HashAlgorithm.java:37
+RIPEMD-256 | HashAlgorithm.java:38
+HmacSHA1 | HashAlgorithm.java:24
+HmacSHA256 | HashAlgorithm.java:25
+HmacSHA384 | HashAlgorithm.java:26
+HmacSHA512 | HashAlgorithm.java:27
+HmacMD5 | HashAlgorithm.java:29
+Hmac-MD2 | HashAlgorithm.java:31
+Hmac-MD4 | HashAlgorithm.java:32
+HMac-RipeMD128 | HashAlgorithm.java:33
+HMac-RipeMD160 | HashAlgorithm.java:34
+HMac-Whirlpool | HashAlgorithm.java:35
+HmacSHA224 | HashAlgorithm.java:37
+HMac-RipeMD256 | HashAlgorithm.java:38
+
+program org.postgresql:postgresql:42.7.4
+MD5 | MD5Digest.java:33
+SHA-1 | bundled scram-common, ScramMechanism.java
+SHA-224 | bundled scram-common, ScramMechanism.java
+SHA-256 | bundled scram-common, ScramMechanism.java
+SHA-384 | bundled scram-common, ScramMechanism.java
+SHA-512 | bundled scram-common, ScramMechanism.java
+HmacSHA1 | bundled scram-common, ScramMechanism.java
+HmacSHA224 | bundled scram-common, ScramMechanism.java
+HmacSHA256 | bundled scram-common, ScramMechanism.java
+HmacSHA384 | bundled scram-common, ScramMechanism.java
+HmacSHA512 | bundled scram-common, ScramMechanism.java
+PBKDF2WithHmacSHA1 | bundled scram-common, ScramMechanism.java
+PBKDF2WithHmacSHA224 | bundled scram-common, ScramMechanism.java
+PBKDF2WithHmacSHA256 | bundled scram-common, ScramMechanism.java
+PBKDF2WithHmacSHA384 | bundled scram-common, ScramMechanism.java
+PBKDF2WithHmacSHA512 | bundled scram-common, ScramMechanism.java
+
+program org.quartz-scheduler:quartz:2.5.0
+none
+
+program org.apache.shiro:shiro-core:2.0.2
+none
+
+program org.slf4j:slf4j-api:2.0.16
+none
+
+program org.yaml:snakeyaml:2.3
+none
+
+program org.springframework:spring-core:6.2.1
+MD5 | DigestUtils.java:38
+
+program org.springframework.security:spring-security-crypto:6.4.2
+RSA | RsaKeyHelper.java:155
+RSA/ECB/OAEPPadding | RsaAlgorithm.java:25
+AES | AesBytesEncryptor.java:112
+SHA-1 | LdapShaPasswordEncoder.java:111
+SHA-256 | StandardPasswordEncoder.java:74
+MD5 | PasswordEncoderFactories.java:78
+PBKDF2WithHmacSHA1 | Pbkdf2PasswordEncoder.java:107
+PBKDF2WithHmacSHA256 | Pbkdf2PasswordEncoder.java:53
+PBKDF2WithHmacSHA512 | Pbkdf2PasswordEncoder.java:243
+PBKDF2 | BouncyCastleAesBytesEncryptor.java:48
+scrypt | SCryptPasswordEncoder.java:189
+Argon2 | Argon2PasswordEncoder.java:123
+bcrypt | BCrypt.java | own
+MD4 | Md4.java | own
+
+program org.apache.tomcat.embed:tomcat-embed-core:10.1.34
+MD5 | PEMFile.java:515
+SHA-1 | AbstractResource.java:101
+SHA-256 | AbstractEndpoint.java:420
+SHA-512 | RealmBase.java:1414
+SHA-512/256 | DigestAuthenticator.java:754
+PBKDF2WithHmacSHA1 | SecretKeyCredentialHandler.java:34
+PBKDF2WithHmacSHA224 | PEMFile.java:86
+PBKDF2WithHmacSHA256 | PEMFile.java:88
+PBKDF2WithHmacSHA384 | PEMFile.java:90
+PBKDF2WithHmacSHA512 | PEMFile.java:92
+PBKDF2WithHmacSHA512/224 | PEMFile.java:94
+PBKDF2WithHmacSHA512/256 | PEMFile.java:96
+DES | PEMFile.java:304
+3DES | PEMFile.java:310
+AES | PEMFile.java:316
+RSA | PEMFile.java:487
+DSA | PEMFile.java:487
+EC | PEMFile.java:487
+
+program org.apache.zookeeper:zookeeper:3.9.3
+RSA | PemReader.java:169
+EC | PemReader.java:175
+DSA | PemReader.java:180
+SHA-1 | DigestAuthenticationProvider.java:38
+
+program com.github.mwiede:jsch:0.2.21
+AES | AES128CBC.java:64
+Blowfish | BlowfishCBC.java:63
+3DES | TripleDESCBC.java:65
+RC4 | ARCFOUR.java:57
+CAST5 | CAST128CBC.java:69
+SEED | SEEDCBC.java:69
+Twofish | TwofishCBC.java:64
+ChaCha20 | ChaCha20Poly1305.java:81
+Poly1305 | ChaCha20Poly1305.java
+DH | DH.java:53
+ECDH | ECDHN.java:49
+X25519 | XDH.java:50
+DSA | SignatureDSA.java:47
+EC | ECDHN.java:67
+EdDSA | SignatureEdDSA.java:55
+Ed25519 | SignatureEdDSA.java:59
+Ed448 | SignatureEdDSA.java:61
+RSA | SignatureRSAN.java:60
+MD5 | MD5.java:42
+SHA-1 | SHA1.java:42
+SHA-224 | SHA224.java:42
+SHA-256 | SHA256.java:42
+SHA-384 | SHA384.java:42
+SHA-512 | SHA512.java:42
+RIPEMD-160 | HMACRIPEMD160.java:35
+HMAC | HMAC.java:54
+HmacMD5 | HMACMD5.java:33
+HmacSHA1 | HMACSHA1.java:33
+HmacSHA224 | HMACSHA224SSHCOM.java:33
+HmacSHA256 | HMACSHA256.java:33
+HmacSHA384 | HMACSHA384SSHCOM.java:33
+HmacSHA512 | HMACSHA512.java:33
+PBKDF2WithHmacSHA1 | PBKDF.java:45
+PBKDF2WithHmacSHA224 | PBKDF2HMACSHA224.java:32
+PBKDF2WithHmacSHA256 | PBKDF2HMACSHA256.java:32
+PBKDF2WithHmacSHA384 | PBKDF2HMACSHA384.java:32
+PBKDF2WithHmacSHA512 | PBKDF2HMACSHA512.java:32
+PBKDF2WithHmacSHA512/224 | PBKDF2HMACSHA512224.java:32
+PBKDF2WithHmacSHA512/256 | PBKDF2HMACSHA512256.java:32
+SHA1withDSA | SignatureDSA.java:46
+SHA1withRSA | SignatureRSAN.java:50
+SHA224withRSA | SignatureRSAN.java:58
+SHA256withRSA | SignatureRSAN.java:52
+SHA384withRSA | SignatureRSAN.java:56
+SHA512withRSA | SignatureRSAN.java:54
+SHA256withECDSA | SignatureECDSAN.java:53
+SHA384withECDSA | SignatureECDSAN.java:55
+SHA512withECDSA | SignatureECDSAN.java:57
+Argon2 | Argon2.java:68
+scrypt | SCrypt.java
+SNTRUP761 | SNTRUP761.java:47
+bcrypt | BCrypt.java | own
+
+program com.google.guava:guava:33.4.0-jre
+MD5 | Hashing.java:228
+SHA-1 | Hashing.java:249
+SHA-256 | Hashing.java:259
+SHA-384 | Hashing.java:273
+SHA-512 | Hashing.java:283
+HmacMD5 | Hashing.java:299
+HmacSHA1 | Hashing.java:327
+HmacSHA256 | Hashing.java:351
+HmacSHA512 | Hashing.java:375
+SipHash | SipHashFunction.java | own
+
+program commons-codec:commons-codec:1.17.1
+MD2 | MessageDigestAlgorithms.java:51
+MD5 | MessageDigestAlgorithms.java:56
+SHA-1 | MessageDigestAlgorithms.java:61
+SHA-224 | MessageDigestAlgorithms.java:71
+SHA-256 | MessageDigestAlgorithms.java:76
+SHA-384 | MessageDigestAlgorithms.java:81
+SHA-512 | MessageDigestAlgorithms.java:86
+SHA-512/224 | MessageDigestAlgorithms.java:96
+SHA-512/256 | MessageDigestAlgorithms.java:106
+SHA3-224 | MessageDigestAlgorithms.java:116
+SHA3-256 | MessageDigestAlgorithms.java:126
+SHA3-384 | MessageDigestAlgorithms.java:136
+SHA3-512 | MessageDigestAlgorithms.java:146
+HmacMD5 | HmacAlgorithms.java:47
+HmacSHA1 | HmacAlgorithms.java:55
+HmacSHA224 | HmacAlgorithms.java:64
+HmacSHA256 | HmacAlgorithms.java:72
+HmacSHA384 | HmacAlgorithms.java:80
+HmacSHA512 | HmacAlgorithms.java:88
+DES | UnixCrypt.java | own
+BLAKE3 | Blake3.java | own
+
+program org.apache.httpcomponents.client5:httpclient5:5.4.1
+DES | NTLMEngineImpl.java:576
+RC4 | NTLMEngineImpl.java:604
+MD5 | NTLMEngineImpl.java:1828
+SHA-256 | NTLMEngineImpl.java:1775
+MD4 | NTLMEngineImpl.java:1841 | own
+HmacMD5 | NTLMEngineImpl.java:2005 | own
