@@ -1,7 +1,6 @@
 package java
 
 import (
-	"bytes"
 	"encoding/binary"
 	"maps"
 	"slices"
@@ -27,55 +26,19 @@ func Read(file string, b []byte) (*model.Code, string, error) {
 	if len(c.interfaces) > 0 {
 		out.Interfaces[c.name] = c.interfaces
 	}
-	if !c.interesting() {
-		return out, name, nil
-	}
+	n := &numbers{hits: map[string]model.Call{}}
 	for i := range c.methods {
 		m := &c.methods[i]
 		if len(m.code) == 0 {
 			continue
 		}
-		w := &walker{class: c, method: m, file: file, where: name + "." + m.name, caller: name, out: out}
+		w := &walker{class: c, method: m, file: file, where: name + "." + m.name, caller: name, out: out, numbers: n}
 		w.run()
 	}
+	// Some algorithms spread their numbers over several methods.
+	n.find(n.loose, model.Call{File: file, Where: name, Caller: name})
+	n.report(out)
 	return out, name, nil
-}
-
-// interesting skips classes that neither name a crypto API nor hold a string
-// that is an algorithm name. That is most of them, and it saves most of the time.
-func (c *class) interesting() bool {
-	for _, k := range c.pool {
-		switch k.tag {
-		case tagString:
-			if s := c.text(k.a); known(s) {
-				return true
-			}
-		case tagMethod, tagField, tagInterface:
-			owner := c.className(k.a)
-			name := c.text(c.at(k.b).a)
-			if _, ok := match(owner, name); ok {
-				return true
-			}
-			if _, ok := constantField(owner, name); ok {
-				return true
-			}
-		case tagInt:
-			if tables.Constant(uint32(k.n)) {
-				return true
-			}
-		case tagLong:
-			if tables.Constant(uint32(k.n)) || tables.Constant(uint32(k.n>>32)) {
-				return true
-			}
-		}
-	}
-	// A class that fills a long list of numbers may be carrying an S-box.
-	for _, m := range c.methods {
-		if len(m.code) > 1000 && bytes.Count(m.code, []byte{opBastore})+bytes.Count(m.code, []byte{opIastore}) > 60 {
-			return true
-		}
-	}
-	return false
 }
 
 // Array stores that matter to the search for tables.
@@ -115,7 +78,7 @@ type walker struct {
 	saved map[int]value.Frame // frames waiting at branch targets
 	calls []*model.Call       // calls found in this method, indexed by site
 	fill  map[int][]byte      // numbers stored into arrays, by kind of store
-	loose []byte              // 32-bit numbers used anywhere in the method
+	*numbers
 }
 
 func (w *walker) run() {
@@ -125,7 +88,9 @@ func (w *walker) run() {
 		for _, c := range w.calls {
 			w.out.Calls = append(w.out.Calls, *c)
 		}
-		w.tables()
+		for _, b := range w.fill {
+			w.find(b, model.Call{File: w.file, Where: w.where, Caller: w.caller})
+		}
 	}()
 	w.fill = map[int][]byte{}
 	w.saved = map[int]value.Frame{}
@@ -138,7 +103,7 @@ func (w *walker) run() {
 	in, _ := params(w.method.desc)
 	key := w.class.name + "." + w.method.name + w.method.desc
 	for i, t := range in {
-		if t == "Ljava/lang/String;" || t == "[Ljava/lang/String;" || t == "I" {
+		if textType(t) || t == "I" {
 			w.f.Locals[slot] = value.Value{Params: []value.Param{{Method: key, Index: i}}}
 		}
 		slot++
@@ -226,6 +191,7 @@ func (w *walker) step(code []byte, pc int) int {
 		v := wide
 		if k := w.class.at(u2(code[pc+1:])); k.tag == tagLong {
 			v.Ints = []int64{k.n}
+			w.loose = binary.LittleEndian.AppendUint64(w.loose, uint64(k.n))
 		}
 		f.Push(v)
 		return pc + 3
@@ -509,7 +475,7 @@ func (w *walker) load(i int) {
 }
 
 func (w *walker) site(r rule, owner, name string) (int, *model.Call) {
-	c := &model.Call{File: w.file, Where: w.where, Caller: w.caller, API: apiName(owner, name), Role: r.role, Fixed: r.fixed}
+	c := &model.Call{File: w.file, Where: w.where, Caller: w.caller, API: apiName(owner, name), Role: r.role, Fixed: r.fixed, Table: r.own}
 	w.calls = append(w.calls, c)
 	return len(w.calls) - 1, c
 }
@@ -562,8 +528,10 @@ func (w *walker) field(op, i int) {
 // inside marks the contents of a map or list held in a field.
 const inside = "[]"
 
+// textType lists the types that can carry a name. Object is among them because
+// that is what T becomes in helpers such as <T> T checkNotNull(T value).
 func textType(desc string) bool {
-	return desc == "Ljava/lang/String;" || desc == "[Ljava/lang/String;"
+	return desc == "Ljava/lang/String;" || desc == "[Ljava/lang/String;" || desc == "Ljava/lang/Object;" || desc == "Ljava/lang/CharSequence;"
 }
 
 // contents returns what taking one item out of an array, list or map can give.
@@ -606,18 +574,32 @@ func (w *walker) stored(op int, v value.Value) {
 	}
 }
 
-func (w *walker) tables() {
-	seen := map[string]bool{}
-	for _, b := range append(slices.Collect(maps.Values(w.fill)), w.loose) {
-		if len(b) < 8 {
-			continue
+// numbers collects the constants of one class, to find algorithms that the
+// program implements itself.
+type numbers struct {
+	loose []byte // numbers used in calculations
+	hits  map[string]model.Call
+}
+
+func (n *numbers) find(b []byte, at model.Call) {
+	if len(b) < 8 {
+		return
+	}
+	for _, h := range tables.Find(b) {
+		name := h.Variant.Name()
+		if _, ok := n.hits[name]; !ok {
+			at.API, at.Fixed, at.Table = h.What, &h.Variant, true
+			n.hits[name] = at
 		}
-		for _, h := range tables.Find(b) {
-			if n := h.Variant.Name(); !seen[n] {
-				seen[n] = true
-				w.out.Calls = append(w.out.Calls, model.Call{File: w.file, Where: w.where, Caller: w.caller, API: h.What, Fixed: &h.Variant, Table: true})
-			}
-		}
+	}
+}
+
+func (n *numbers) report(out *model.Code) {
+	if _, ok := n.hits["bcrypt"]; ok {
+		delete(n.hits, "Blowfish") // bcrypt is built on the Blowfish tables
+	}
+	for _, name := range slices.Sorted(maps.Keys(n.hits)) {
+		out.Calls = append(out.Calls, n.hits[name])
 	}
 }
 
@@ -686,7 +668,7 @@ func (w *walker) invoke(op, i int) {
 		} else if !strings.HasPrefix(owner, "java/") && !strings.HasPrefix(owner, "javax/") {
 			w.pass(full+desc, in, args)
 			if textType(out) || strings.HasPrefix(out, "Ljava/util/") {
-				result.Calls = []string{full + desc}
+				result.Calls = []*value.Result{{Method: full + desc, Args: args}}
 				if len(in) == 0 && (name == "name" || name == "toString") {
 					result.Fields = []string{owner + model.EnumName}
 				}

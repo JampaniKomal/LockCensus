@@ -34,7 +34,8 @@ var bouncy = map[string]Variant{
 
 	"mlkemgenerator": {Family: "ML-KEM"}, "mlkemextractor": {Family: "ML-KEM"}, "mlkemkeypairgenerator": {Family: "ML-KEM"}, "mldsasigner": {Family: "ML-DSA"}, "mldsakeypairgenerator": {Family: "ML-DSA"},
 	"slhdsasigner": {Family: "SLH-DSA"}, "kyberkemgenerator": {Family: "Kyber"}, "kyberkeypairgenerator": {Family: "Kyber"}, "dilithiumsigner": {Family: "Dilithium"},
-	"xmsssigner": {Family: "XMSS"}, "lmssigner": {Family: "LMS"}, "falconsigner": {Family: "FN-DSA"},
+	"xmsssigner": {Family: "XMSS"}, "lmssigner": {Family: "LMS"}, "falconsigner": {Family: "FN-DSA"}, "sntruprimekeypairgenerator": {Family: "NTRU Prime"}, "sntruprimekemgenerator": {Family: "NTRU Prime"}, "sntruprimekemextractor": {Family: "NTRU Prime"},
+	"ntrukeypairgenerator": {Family: "NTRU"}, "hqckeypairgenerator": {Family: "HQC"}, "frodokeypairgenerator": {Family: "FrodoKEM"}, "cmcekeypairgenerator": {Family: "Classic McEliece"}, "bikekeypairgenerator": {Family: "BIKE"},
 }
 
 var bouncyPackage = regexp.MustCompile(`(?i)(^|\.)org\.bouncycastle\.(crypto|pqc)\.`)

@@ -139,7 +139,7 @@ func build() *index {
 	add(fam("ARIA"), "ARIA S-box", unhex("e24e54fc944ac2cc620d466a3c4d8bd1"))
 	add(fam("Twofish"), "Twofish table", unhex("a967b3e804fda3769a928078e4ddd138"))
 	add(fam("ChaCha20"), "ChaCha20 or Salsa20 constant", []byte("expand 32-byte k"))
-	add(fam("bcrypt"), "bcrypt text", []byte("OrpheanBeholderScryDoubt"))
+	add(fam("bcrypt"), "bcrypt text", []byte("OrpheanBeholderScryDoubt"), []byte("hprOBnaeloheSredDyrctbuo"))
 
 	// Elliptic curves, as bytes and as little-endian machine words.
 	for _, c := range nistCurves() {
@@ -191,6 +191,8 @@ func build() *index {
 		{v: fam("RIPEMD-160"), what: "RIPEMD-160 round constants", words: []uint32{scaledRoot(2, 3), scaledRoot(3, 3), scaledRoot(5, 3), scaledRoot(7, 3), scaledRoot(7, 2)}, need: 5, window: 16 << 10},
 		{v: fam("SHA-256"), what: "SHA-256 round constants", words: k256, need: 40, window: 16 << 10},
 		{v: fam("SM3"), what: "SM3 start values", words: []uint32{0x7380166f, 0x4914b2b9, 0x172442d7, 0xda8a0600, 0xa96f30bc, 0x163138aa, 0xe38dee4d, 0xb0fb0e4e}, need: 8, window: 1 << 10},
+		// The text "somepseudorandomlygeneratedbytes", as numbers.
+		{v: fam("SipHash"), what: "SipHash start values", words: []uint32{0x70736575, 0x736f6d65, 0x6e646f6d, 0x646f7261, 0x6e657261, 0x6c796765, 0x79746573, 0x74656462}, need: 8, window: 1 << 10},
 	}
 	for c, cl := range x.clusters {
 		for w, word := range cl.words {
@@ -211,12 +213,6 @@ func build() *index {
 }
 
 type wordHit struct{ word, offset int }
-
-// Constant reports whether n is a number that some algorithm is built on.
-func Constant(n uint32) bool {
-	x := get()
-	return x.words[n] != nil || x.patterns[n] != nil
-}
 
 // Find reports every algorithm whose table appears in b, once each.
 func Find(b []byte) []Hit {

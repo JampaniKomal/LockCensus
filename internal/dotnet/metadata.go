@@ -441,6 +441,7 @@ const (
 	etArray     = 0x14
 	etGeneric   = 0x15
 	etFnPtr     = 0x1b
+	etObject    = 0x1c
 	etSZArray   = 0x1d
 	etMVar      = 0x1e
 	etModReq    = 0x1f
@@ -469,7 +470,7 @@ func parseSignature(b []byte) (s signature, ok bool) {
 	p += n
 	et, p := skipType(b, p)
 	s.returns = et != etVoid
-	s.text = et == etString || et == etSZArray
+	s.text = textType(et)
 	for range count {
 		if p < len(b) && b[p] == etSentinel {
 			p++
@@ -629,4 +630,10 @@ func (a *assembly) info() Info {
 		}
 	}
 	return in
+}
+
+// textType lists the types that can carry a name. Generic parameters and object
+// are among them because of helpers such as T NotNull<T>(T value).
+func textType(et byte) bool {
+	return et == etString || et == etSZArray || et == etVar || et == etMVar || et == etObject
 }

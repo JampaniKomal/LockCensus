@@ -21,11 +21,18 @@ type Value struct {
 	Ints   []int64    // possible numbers
 	Params []Param    // parameters it may come from
 	Fields []string   // fields it may come from
-	Calls  []string   // methods that may have returned it
+	Calls  []*Result  // method calls that may have returned it
 	Joins  []*[]Value // texts put together from several values
 	Sites  []int      // crypto calls in the same method that may have produced it
 	Parts  *[]Value   // contents of an array or a string builder under construction
 	Wide   bool       // takes two stack slots in Java (long, double)
+}
+
+// Result is what one method call handed back. The arguments are kept, so that a
+// helper such as checkNotNull(name) does not lose the name it was given.
+type Result struct {
+	Method string
+	Args   []Value
 }
 
 // Hole marks the unknown part of a joined text.

@@ -38,7 +38,7 @@ type Call struct {
 	Arg   value.Value      // the algorithm name otherwise
 	Bits  value.Value      // key size, when set nearby
 	Mode  string           // block mode, when set nearby
-	Table bool             // found as a table of numbers, not as a call
+	Table bool             // the program carries the algorithm itself
 }
 
 // Code is everything the Java and .NET readers learn from one file.
@@ -162,8 +162,14 @@ func memberDot(name string) int {
 // value.Hole for the missing part. open is true when a source stayed unknown.
 func (r *Resolver) Resolve(v value.Value) (strs, hints []string, open bool) {
 	seen := map[any]bool{}
-	var walk func(v value.Value, depth int) (texts []string, open bool)
-	walk = func(v value.Value, depth int) (texts []string, open bool) {
+	// inside is the method call being looked into, if any. Its parameters are
+	// the arguments of that one call, not of every call in the program.
+	type frame struct {
+		call  *value.Result
+		outer *frame
+	}
+	var walk func(v value.Value, depth int, inside *frame) (texts []string, open bool)
+	walk = func(v value.Value, depth int, inside *frame) (texts []string, open bool) {
 		if !v.Known() || depth > maxDepth {
 			return nil, true
 		}
@@ -172,55 +178,64 @@ func (r *Resolver) Resolve(v value.Value) (strs, hints []string, open bool) {
 				texts = append(texts, s)
 			}
 		}
-		follow := func(next value.Value) {
-			more, o := walk(next, depth+1)
+		follow := func(next value.Value, in *frame) {
+			more, o := walk(next, depth+1, in)
 			for _, s := range more {
 				add(s)
 			}
 			open = open || o
 		}
-		from := func(kind any, table map[string]value.Value, name string) {
-			if seen[kind] {
-				return
+		// once guards against going round in circles.
+		once := func(key any, do func()) {
+			if !seen[key] {
+				seen[key] = true
+				do()
+				delete(seen, key)
 			}
-			seen[kind] = true
-			if next, ok := r.lookup(table, name); ok {
-				follow(next)
-			} else if !strings.HasSuffix(name, EnumName) {
-				open = true
-			}
-			delete(seen, kind)
 		}
 		for _, s := range v.Strs {
 			add(s)
 		}
 		if v.Parts != nil {
 			for _, p := range *v.Parts {
-				follow(p)
+				follow(p, inside)
 			}
 		}
 		for _, f := range v.Fields {
-			from("field "+f, r.code.Stored, f)
+			once(f, func() {
+				if next, ok := r.lookup(r.code.Stored, f); ok {
+					follow(next, nil)
+				} else if !strings.HasSuffix(f, EnumName) {
+					open = true
+				}
+			})
 		}
-		for _, m := range v.Calls {
-			from("call "+m, r.code.Returned, m)
+		for _, c := range v.Calls {
+			once(c, func() {
+				if next, ok := r.lookup(r.code.Returned, c.Method); ok {
+					follow(next, &frame{c, inside})
+				} else {
+					open = true
+				}
+			})
 		}
 		for _, p := range v.Params {
-			if seen[p] {
+			if inside != nil && member(p.Method) == member(inside.call.Method) && p.Index < len(inside.call.Args) {
+				follow(inside.call.Args[p.Index], inside.outer)
 				continue
 			}
-			seen[p] = true
-			if next, ok := r.passed(p); ok {
-				follow(next)
-			} else {
-				open = true
-			}
-			delete(seen, p)
+			once(p, func() {
+				if next, ok := r.passed(p); ok {
+					follow(next, nil)
+				} else {
+					open = true
+				}
+			})
 		}
 		for _, j := range v.Joins {
 			whole := []string{""}
 			for _, part := range *j {
-				options, _ := walk(part, depth+1)
+				options, _ := walk(part, depth+1, inside)
 				if len(options) == 0 {
 					options = []string{value.Hole}
 				}
@@ -240,7 +255,7 @@ func (r *Resolver) Resolve(v value.Value) (strs, hints []string, open bool) {
 		}
 		return texts, open
 	}
-	texts, open := walk(v, 0)
+	texts, open := walk(v, 0, nil)
 	for _, s := range texts {
 		if strings.Contains(s, value.Hole) {
 			hints = append(hints, s)
@@ -251,19 +266,41 @@ func (r *Resolver) Resolve(v value.Value) (strs, hints []string, open bool) {
 	return strs, hints, open
 }
 
-// passed collects what callers hand to a parameter. Calls through a subclass
-// name the subclass.
+// member is a method or field name without its class.
+func member(name string) string {
+	return name[memberDot(name)+1:]
+}
+
+// passed collects what callers hand to a parameter. A call may name a subclass,
+// or a parent whose method this one overrides.
 func (r *Resolver) passed(p value.Param) (value.Value, bool) {
 	out, ok := r.code.Passed[p]
 	cut := memberDot(p.Method)
 	if cut < 0 || strings.Contains(p.Method, "<init>") || strings.Contains(p.Method, "..ctor") {
 		return out, ok
 	}
-	owner, member := p.Method[:cut], p.Method[cut:]
-	for _, child := range r.below[owner] {
-		if v, found := r.code.Passed[value.Param{Method: child + member, Index: p.Index}]; found {
+	owner, name := p.Method[:cut], p.Method[cut:]
+	add := func(class string) {
+		if v, found := r.code.Passed[value.Param{Method: class + name, Index: p.Index}]; found {
 			out, ok = value.Union(out, v), true
 		}
 	}
+	for _, child := range r.below[owner] {
+		add(child)
+	}
+	var up func(class string, depth int)
+	up = func(class string, depth int) {
+		parents := r.code.Interfaces[class]
+		if s := r.code.Super[class]; s != "" {
+			parents = append(slices.Clip(parents), s)
+		}
+		for _, parent := range parents {
+			add(parent)
+			if depth < 10 {
+				up(parent, depth+1)
+			}
+		}
+	}
+	up(owner, 0)
 	return out, ok
 }

@@ -13,6 +13,7 @@ type rule struct {
 	role  model.Role
 	arg   int
 	fixed *catalog.Variant
+	own   bool // the class implements the algorithm itself
 }
 
 // rules maps "owner.method" to what the call asks for.
@@ -46,6 +47,11 @@ var rules = map[string]rule{
 	"org/apache/commons/codec/digest/DigestUtils.getDigest":           {role: model.RoleDigest},
 	"org/apache/commons/codec/digest/DigestUtils.<init>":              {role: model.RoleDigest},
 	"org/bouncycastle/operator/jcajce/JcaContentSignerBuilder.<init>": {role: model.RoleSignature},
+
+	// A class that extends one of these is an implementation of its own.
+	"java/security/MessageDigest.<init>":    {role: model.RoleDigest, own: true},
+	"java/security/Signature.<init>":        {role: model.RoleSignature, own: true},
+	"java/security/KeyPairGenerator.<init>": {role: model.RoleKeyPair, own: true},
 }
 
 // match finds the rule for a call, including families of helper methods whose
@@ -66,7 +72,8 @@ func match(owner, name string) (rule, bool) {
 			return fixed(model.RoleDigest, v)
 		}
 	case owner == "org/apache/commons/codec/digest/HmacUtils" && strings.HasPrefix(name, "hmac"):
-		if v, ok := catalog.Parse(strings.TrimSuffix(name, "Hex")); ok {
+		// Plain hmac() works with whatever the constructor was given.
+		if v, ok := catalog.Parse(strings.TrimSuffix(name, "Hex")); ok && v.Hash != "" {
 			return fixed(model.RoleMAC, v)
 		}
 	case owner == "com/google/common/hash/Hashing":

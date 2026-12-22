@@ -91,7 +91,7 @@ func (w *walker) run(self callee) {
 		slot = 1
 	}
 	for i, t := range self.sig.types {
-		if t == etString || t == etSZArray || t == etI4 {
+		if textType(t) || t == etI4 {
 			w.f.Locals[slot+i] = value.Value{Params: []value.Param{{Method: self.key(), Index: i}}}
 		}
 	}
@@ -459,7 +459,7 @@ func (w *walker) effect(c callee, self value.Value, args []value.Value) value.Va
 	case !strings.HasPrefix(c.owner, "System.") && !strings.HasPrefix(c.owner, "Microsoft.IdentityModel.") && !strings.HasPrefix(c.owner, "Org.BouncyCastle.") && !strings.Contains(c.owner, "BCrypt"):
 		w.pass(c, args)
 		if c.sig.returns && c.sig.text {
-			return value.Value{Calls: []string{c.key()}}
+			return value.Value{Calls: []*value.Result{{Method: c.key(), Args: args}}}
 		}
 		return value.Value{}
 	}
@@ -641,7 +641,7 @@ func (w *walker) fixed(c callee, role model.Role, v catalog.Variant) value.Value
 
 func (w *walker) pass(c callee, args []value.Value) {
 	for i, a := range args {
-		if (c.sig.types[i] == etString || c.sig.types[i] == etSZArray) && worthKeeping(a) {
+		if textType(c.sig.types[i]) && worthKeeping(a) {
 			p := value.Param{Method: c.key(), Index: i}
 			w.out.Passed[p] = value.Union(w.out.Passed[p], a)
 		}
