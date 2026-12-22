@@ -346,6 +346,18 @@ func (f *File) Signatures() [][]byte {
 	return out
 }
 
+// Program returns the file with the publisher's signature blanked out. The
+// signature uses cryptography too, but that says nothing about the program.
+func (f *File) Program() []byte {
+	d := f.Dirs[dirSecurity]
+	if d.RVA == 0 || uint64(d.RVA)+uint64(d.Size) > uint64(len(f.Data)) {
+		return f.Data
+	}
+	b := bytes.Clone(f.Data)
+	clear(b[d.RVA : d.RVA+d.Size])
+	return b
+}
+
 // Packed names the packer or protector that hides the file's real code, if a
 // known one was used.
 func (f *File) Packed() string {

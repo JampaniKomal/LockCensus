@@ -79,6 +79,16 @@ func TestFindEveryPattern(t *testing.T) {
 	}
 }
 
+// Curve numbers with long runs of FF or 00 used to match unrelated programs.
+func TestRunsOfOneByteAreQuiet(t *testing.T) {
+	for _, fill := range []byte{0x00, 0xFF, 0x01} {
+		b := append([]byte{0x01}, bytes.Repeat([]byte{fill}, 4096)...)
+		if hits := Find(append(b, 0x01, 0xFE)); len(hits) != 0 {
+			t.Errorf("a run of %x matched %v", fill, hits)
+		}
+	}
+}
+
 func TestFindScatteredConstants(t *testing.T) {
 	for _, c := range get().clusters {
 		var b []byte

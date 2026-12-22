@@ -44,31 +44,31 @@ Anything that cannot be decided is listed as a question for the vendor. It is ne
 - Reads the many ways programs spell a name (`AES/GCM/NoPadding`, `aes-256-gcm`, `ECDH_P256`).
 - **Done when:** tests pass, including text that must *not* match.
 
-### Phase 2. Readers: NOW
+### Phase 2. Readers: DONE
 | Part | Status |
 |---|---|
 | 2a. Java classes, following names through helper methods and fields | DONE |
 | 2b. Windows file reader (imports, versions, signatures) | DONE |
 | 2c. .NET assemblies | DONE |
-| 2d. Native code: Windows crypto calls, OpenSSL and similar libraries | NOW |
+| 2d. Native code: Windows crypto calls, OpenSSL and similar libraries | DONE |
 | 2e. Built-in number tables, each one calculated from its standard and not copied | DONE |
-| 2f. Certificates, private keys and keystores left in the folder | NEXT |
+| 2f. Certificates, private keys and keystores left in the folder | DONE |
 
 - **Done when:** each reader finds planted cryptography, stays quiet on programs that only mention names, and survives
   damaged files.
 
-### Phase 3. The scanner: NEXT
+### Phase 3. The scanner: DONE
 - Walk a folder, and open JAR, WAR, ZIP and single-file .NET programs inside it, with limits against zip bombs.
 - Combine all readers, decide the level of proof, and separate libraries from the program.
 - **Done when:** one command scans a mixed folder.
 
-### Phase 4. Reports: NEXT
+### Phase 4. Reports: NEXT (terminal summary DONE)
 - Terminal summary, CycloneDX 1.6 CBOM, CERT-In table (CSV) and a web page a non-technical reader can follow.
 - A ready list of questions for the vendor.
 - `diff`: compare two versions and show whether the vendor really removed an old algorithm.
 - **Done when:** the CBOM passes the official CycloneDX schema, and private keys never appear in any report.
 
-### Phase 5. The exam: NEXT, and the most important phase
+### Phase 5. The exam: NOW, and the most important phase
 - About 50 real released programs. The right answers come from their published source code, and are written down **before**
   the scanner runs.
 - Includes programs with no cryptography, to catch false alarms.

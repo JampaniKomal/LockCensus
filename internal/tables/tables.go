@@ -49,6 +49,26 @@ type wordRef struct{ cluster, word int }
 
 const minPattern = 16
 
+// distinctive picks the first 32 bytes of a table that change often enough to be
+// a fingerprint. The order of the P-521 curve, for one, starts with a long run
+// of FF, and that matches half the programs in the world.
+func distinctive(b []byte) []byte {
+	const size, need = 32, 12
+	for i := 0; i == 0 || i+size <= len(b); i++ {
+		part := b[i:min(i+size, len(b))]
+		changes := 0
+		for k := 1; k < len(part); k++ {
+			if part[k] != part[k-1] {
+				changes++
+			}
+		}
+		if len(part) >= minPattern && changes >= need {
+			return part
+		}
+	}
+	return nil
+}
+
 var get = sync.OnceValue(build)
 
 func unhex(s string) []byte {
@@ -63,10 +83,10 @@ func build() *index {
 	x := &index{patterns: map[uint32][]*pattern{}, words: map[uint32][]wordRef{}}
 	add := func(v catalog.Variant, what string, forms ...[]byte) {
 		for _, b := range forms {
-			if len(b) < minPattern {
-				panic("pattern too short: " + what)
+			b = distinctive(b)
+			if b == nil {
+				panic("pattern too weak: " + what)
 			}
-			b = b[:min(len(b), 32)]
 			key := binary.LittleEndian.Uint32(b)
 			x.patterns[key] = append(x.patterns[key], &pattern{v, what, b})
 		}
@@ -94,7 +114,7 @@ func build() *index {
 	add(fam("Keccak"), "SHA-3 round constants", le64(keccakRC()), be64(keccakRC()))
 	add(fam("MD2"), "MD2 table", unhex("292e43c9a2d87c013d3654a1ecf00613"))
 	add(fam("Whirlpool"), "Whirlpool S-box", unhex("1823c6e887b8014f36a6d2f5796f9152"), unhex("18186018c07830d823238c2305af4626"))
-	add(fam("BLAKE2b"), "BLAKE2 message order", unhex("000102030405060708090a0b0c0d0e0f 0e0a0408090f0d06010c00020b070503"))
+	add(fam("BLAKE2"), "BLAKE2 message order", unhex("000102030405060708090a0b0c0d0e0f 0e0a0408090f0d06010c00020b070503"))
 
 	// Older and regional ciphers.
 	add(fam("DES"), "DES S-box", desBox1)

@@ -110,7 +110,7 @@ func init() {
 	add("hash", fnHash, Unsafe, 0, "Two different files with the same hash can be made in seconds.", toSHA2, "MD2", "MD4", "MD5")
 	add("hash", fnHash, Unsafe, 0, "Two different files with the same hash have been made in practice. NIST retires it by the end of 2030.", toSHA2, "SHA-1")
 	add("hash", fnHash, OK, 0, whyFine, "", "SHA-224", "SHA-256", "SHA-384", "SHA-512", "SHA-512/256", "SHA-512/224",
-		"SHA3-224", "SHA3-256", "SHA3-384", "SHA3-512", "Keccak", "BLAKE2b", "BLAKE2s", "BLAKE3", "SM3", "Whirlpool")
+		"SHA3-224", "SHA3-256", "SHA3-384", "SHA3-512", "Keccak", "BLAKE2", "BLAKE2b", "BLAKE2s", "BLAKE3", "SM3", "Whirlpool")
 	add("hash", fnHash, OK, 80, "No practical attack is known, but its 160-bit output is short by today's standard.", toSHA2, "RIPEMD-160", "Tiger")
 	add("xof", fnHash, OK, 0, whyFine, "", "SHAKE128", "SHAKE256")
 

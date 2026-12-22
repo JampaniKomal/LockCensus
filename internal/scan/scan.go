@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -310,7 +311,11 @@ func unzip(f *zip.File) ([]byte, error) {
 		return nil, err
 	}
 	defer rc.Close()
-	return io.ReadAll(io.LimitReader(rc, int64(f.UncompressedSize64)+1))
+	b, err := io.ReadAll(io.LimitReader(rc, int64(f.UncompressedSize64)+1))
+	if errors.Is(err, zip.ErrChecksum) || errors.Is(err, zip.ErrFormat) && uint64(len(b)) == f.UncompressedSize64 {
+		return b, nil // all bytes arrived; only the archive's own bookkeeping is off
+	}
+	return b, err
 }
 
 func property(b []byte, key string) string {
@@ -514,7 +519,7 @@ func (s *scanner) assembly(name string, pe *pefile.File, comp *model.Component) 
 	if comp.Role != "program" {
 		level = model.Shipped
 	}
-	for _, h := range tables.Find(pe.Data) {
+	for _, h := range tables.Find(pe.Program()) {
 		s.add(proof{h.Variant, model.Evidence{Level: level, File: name, Where: fmt.Sprintf("file position 0x%x", h.Offset), What: h.What}})
 	}
 	for _, im := range info.Native {
@@ -542,7 +547,11 @@ func (s *scanner) native(name string, pe *pefile.File, comp *model.Component) {
 		}
 	case runtimeProduct.MatchString(comp.Name):
 		comp.Role = "runtime"
-	case lib != "":
+	}
+	hits := tables.Find(pe.Program())
+	// Some programs, Git for one, only print the version of a library that
+	// sits in another file. A compiled-in copy brings its tables along.
+	if comp.Role == "program" && lib != "" && len(hits) >= 5 {
 		comp.Inside = strings.TrimSpace(lib + " " + version)
 	}
 	built, used := model.BuiltIn, model.Used
@@ -553,7 +562,6 @@ func (s *scanner) native(name string, pe *pefile.File, comp *model.Component) {
 	for _, f := range r.Found {
 		s.add(proof{f.Variant, model.Evidence{Level: used, File: name, Where: f.Where, What: f.API, Weak: f.Weak}})
 	}
-	hits := tables.Find(pe.Data)
 	if pe.Machine == pefile.MachineX64 || pe.Machine == pefile.MachineX86 {
 		for _, sec := range pe.Sections {
 			if sec.Executable {
