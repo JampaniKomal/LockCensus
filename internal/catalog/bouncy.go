@@ -62,3 +62,25 @@ var library = regexp.MustCompile(`(?i)(^|\.)(` + strings.Join([]string{
 
 // CryptoLibrary reports whether a class belongs to a crypto library.
 func CryptoLibrary(class string) bool { return library.MatchString(class) }
+
+// platform lists the Java and .NET runtimes. A program that brings its own
+// runtime along does not use everything the runtime can do.
+var platform = regexp.MustCompile(`^(java|javax|jdk|sun|com\.sun|org\.(ietf\.jgss|jcp)|System|Internal|Interop|MS|mscorlib|Windows|Microsoft\.(Win32|CSharp|VisualBasic|NETCore|AspNetCore|Extensions|CodeAnalysis))(\.|$)`)
+
+// Platform reports whether a class belongs to the Java or .NET runtime.
+func Platform(class string) bool { return platform.MatchString(class) }
+
+// TLSVerdict says what to do about a TLS version.
+func TLSVerdict(version string) (Verdict, string, string) {
+	switch version {
+	case "SSL 2.0", "SSL 3.0":
+		return Unsafe, "Broken for years. It must not be switched on.", "TLS 1.3"
+	case "TLS 1.0", "TLS 1.1":
+		return Unsafe, "Retired by the internet standards body in 2021 (RFC 8996).", "TLS 1.3"
+	case "TLS 1.2":
+		return Replace, "Safe today when set up well, but its key exchange has no quantum-safe option.", "TLS 1.3 with an ML-KEM hybrid key exchange"
+	case "TLS 1.3":
+		return Check, "Safe today. Against quantum computers it depends on whether both sides choose an ML-KEM hybrid key exchange.", "an ML-KEM hybrid key exchange, such as X25519MLKEM768"
+	}
+	return Check, "The program leaves the TLS version to its library or to Windows.", "TLS 1.3 with an ML-KEM hybrid key exchange"
+}

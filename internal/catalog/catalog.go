@@ -15,6 +15,8 @@ const (
 	Unsafe Verdict = "unsafe-today"
 	// Replace algorithms are fine today but fall to a large quantum computer.
 	Replace Verdict = "quantum-vulnerable"
+	// Check means the answer depends on something the files do not show.
+	Check Verdict = "depends"
 	// OK algorithms have no known practical attack, quantum or not.
 	OK Verdict = "ok"
 	// QuantumSafe algorithms were designed to survive a quantum computer.
@@ -28,10 +30,12 @@ func (v Verdict) Rank() int {
 		return 0
 	case Replace:
 		return 1
-	case OK:
+	case Check:
 		return 2
-	default:
+	case OK:
 		return 3
+	default:
+		return 4
 	}
 }
 

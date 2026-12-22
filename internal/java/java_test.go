@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/JampaniKomal/lockcensus/internal/model"
+	"github.com/JampaniKomal/LockCensus/internal/model"
 )
 
 // found reads classes and returns "API: name" for every resolved name, plus

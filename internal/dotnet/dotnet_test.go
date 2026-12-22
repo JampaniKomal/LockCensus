@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/JampaniKomal/lockcensus/internal/model"
-	"github.com/JampaniKomal/lockcensus/internal/pefile"
+	"github.com/JampaniKomal/LockCensus/internal/model"
+	"github.com/JampaniKomal/LockCensus/internal/pefile"
 )
 
 const sample = "../../testdata/dotnet/Sample.dll"

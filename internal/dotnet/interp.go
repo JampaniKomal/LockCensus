@@ -4,10 +4,10 @@ import (
 	"encoding/binary"
 	"strings"
 
-	"github.com/JampaniKomal/lockcensus/internal/catalog"
-	"github.com/JampaniKomal/lockcensus/internal/model"
-	"github.com/JampaniKomal/lockcensus/internal/pefile"
-	"github.com/JampaniKomal/lockcensus/internal/value"
+	"github.com/JampaniKomal/LockCensus/internal/catalog"
+	"github.com/JampaniKomal/LockCensus/internal/model"
+	"github.com/JampaniKomal/LockCensus/internal/pefile"
+	"github.com/JampaniKomal/LockCensus/internal/value"
 )
 
 // Read finds every request for cryptography in one assembly.

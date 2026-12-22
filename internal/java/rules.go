@@ -3,8 +3,8 @@ package java
 import (
 	"strings"
 
-	"github.com/JampaniKomal/lockcensus/internal/catalog"
-	"github.com/JampaniKomal/lockcensus/internal/model"
+	"github.com/JampaniKomal/LockCensus/internal/catalog"
+	"github.com/JampaniKomal/LockCensus/internal/model"
 )
 
 // rule describes one API that asks for cryptography. arg is the position of the

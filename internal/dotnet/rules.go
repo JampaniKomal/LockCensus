@@ -3,8 +3,8 @@ package dotnet
 import (
 	"strings"
 
-	"github.com/JampaniKomal/lockcensus/internal/catalog"
-	"github.com/JampaniKomal/lockcensus/internal/model"
+	"github.com/JampaniKomal/LockCensus/internal/catalog"
+	"github.com/JampaniKomal/LockCensus/internal/model"
 )
 
 const crypto = "System.Security.Cryptography."

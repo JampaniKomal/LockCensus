@@ -11,7 +11,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"github.com/JampaniKomal/lockcensus/internal/pefile"
+	"github.com/JampaniKomal/LockCensus/internal/pefile"
 )
 
 // Metadata table numbers, ECMA-335 II.22.

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/JampaniKomal/lockcensus/internal/catalog"
+	"github.com/JampaniKomal/LockCensus/internal/catalog"
 )
 
 // Hit is one algorithm found in a block of bytes.

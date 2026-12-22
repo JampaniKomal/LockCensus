@@ -165,7 +165,8 @@ func (f *File) From(rva uint32) []byte {
 	return f.Data[off:]
 }
 
-func (f *File) text(rva uint32) string {
+// Text reads zero-ended plain text at an RVA.
+func (f *File) Text(rva uint32) string {
 	b := f.From(rva)
 	for i := range min(len(b), 512) {
 		if b[i] == 0 {
@@ -208,7 +209,7 @@ func (f *File) Imports() []Import {
 			}
 			im := Import{DLL: dll, Slot: slots + i}
 			if !ordinal && v <= math.MaxUint32 {
-				im.Name = f.text(uint32(v) + 2)
+				im.Name = f.Text(uint32(v) + 2)
 			}
 			out = append(out, im)
 		}
@@ -223,7 +224,7 @@ func (f *File) Imports() []Import {
 			if names == 0 {
 				names = slots
 			}
-			read(strings.ToLower(f.text(name)), names, slots)
+			read(strings.ToLower(f.Text(name)), names, slots)
 		}
 	}
 	if d := f.Dirs[dirDelay]; d.RVA != 0 {
@@ -233,7 +234,7 @@ func (f *File) Imports() []Import {
 			if name == 0 || u32(b, 0)&1 == 0 { // old absolute form
 				break
 			}
-			read(strings.ToLower(f.text(name)), names, slots)
+			read(strings.ToLower(f.Text(name)), names, slots)
 		}
 	}
 	return out
@@ -254,7 +255,7 @@ func (f *File) Exports() []string {
 		if rva == 0 {
 			break
 		}
-		out = append(out, f.text(rva))
+		out = append(out, f.Text(rva))
 	}
 	return out
 }

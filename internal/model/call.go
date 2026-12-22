@@ -1,8 +1,8 @@
 package model
 
 import (
-	"github.com/JampaniKomal/lockcensus/internal/catalog"
-	"github.com/JampaniKomal/lockcensus/internal/value"
+	"github.com/JampaniKomal/LockCensus/internal/catalog"
+	"github.com/JampaniKomal/LockCensus/internal/value"
 )
 
 // Role says what a program is asking a crypto API for. The same name can mean
