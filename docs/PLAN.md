@@ -62,11 +62,12 @@ Anything that cannot be decided is listed as a question for the vendor. It is ne
 - Combine all readers, decide the level of proof, and separate libraries from the program.
 - **Done when:** one command scans a mixed folder.
 
-### Phase 4. Reports: NOW (terminal summary DONE)
+### Phase 4. Reports: DONE
 - Terminal summary, CycloneDX 1.6 CBOM, CERT-In table (CSV) and a web page a non-technical reader can follow.
 - A ready list of questions for the vendor.
 - `diff`: compare two versions and show whether the vendor really removed an old algorithm.
 - **Done when:** the CBOM passes the official CycloneDX schema, and private keys never appear in any report.
+- **Result:** both hold, for all 94 downloaded packages.
 
 ### Phase 5. The exam: DONE, and the most important phase
 - 91 real released programs: 72 to learn from and 19 for the final blind test. The right answers come from their published source code, and are written down **before**
@@ -75,8 +76,9 @@ Anything that cannot be decided is listed as a question for the vendor. It is ne
 - **Done when:** a page shows what was found, missed and wrong, with the reasons, even if the numbers are not pretty.
 - **Result:** 39 of 45 found (87%) on programs it had never seen, with 2 false alarms. See [bench/README.md](../bench/README.md).
 
-### Phase 6. Release: LATER
-- README, how-it-works guide, limits, automatic tests on GitHub, and a downloadable program.
+### Phase 6. Release: NOW
+- README, how-it-works guide, limits and automatic tests on GitHub: DONE.
+- A downloadable program: the build is ready and runs when a version is tagged. Waiting for the decision to publish.
 - **Done when:** a stranger can scan a folder in two minutes.
 
 ### After version 1: LATER

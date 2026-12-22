@@ -1,0 +1,38 @@
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Format
+        if: runner.os == 'Linux'
+        run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - name: Test
+        if: runner.os != 'Linux'
+        run: go test ./...
+      - name: Test, also for data races
+        if: runner.os == 'Linux'
+        run: go test -race ./...
+      - name: Fuzz the file readers for a short time
+        if: runner.os == 'Linux'
+        run: |
+          go test -run XXX -fuzz FuzzOpen -fuzztime 15s -fuzzminimizetime 5x ./internal/pefile
+          go test -run XXX -fuzz FuzzRead -fuzztime 15s -fuzzminimizetime 5x ./internal/java
+          go test -run XXX -fuzz FuzzRead -fuzztime 15s -fuzzminimizetime 5x ./internal/dotnet
+          go test -run XXX -fuzz FuzzScan -fuzztime 15s -fuzzminimizetime 5x ./internal/keys
