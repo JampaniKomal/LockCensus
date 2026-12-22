@@ -203,8 +203,11 @@ type mark struct {
 
 // key reduces a finding to what the answer keys list: the algorithm with its
 // hash or its purpose. Key sizes, modes and curves are left out.
-func key(v catalog.Variant) string {
+func key(set string, v catalog.Variant) string {
 	v.Bits, v.Mode, v.Curve, v.Set = 0, "", "", ""
+	if set != "java" && (v.Family == "RSA" || v.Family == "DSA" || v.Family == "ECDSA") {
+		v.Hash, v.Use = "", ""
+	}
 	return v.Name()
 }
 
@@ -216,7 +219,7 @@ func examine(p program) (mark, error) {
 	}
 	got := map[string]model.Algorithm{}
 	for _, a := range r.Algorithms {
-		if k := key(a.Variant); got[k].Name == "" {
+		if k := key(p.set, a.Variant); got[k].Name == "" {
 			got[k] = a
 		}
 	}
@@ -224,7 +227,7 @@ func examine(p program) (mark, error) {
 	for _, a := range p.answers {
 		k := a.name
 		if v, ok := catalog.Parse(a.name); ok {
-			k = key(v)
+			k = key(p.set, v)
 		}
 		want[k] = true
 		if _, ok := got[k]; ok {
