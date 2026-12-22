@@ -1,5 +1,10 @@
 package catalog
 
+import (
+	"strings"
+	"sync"
+)
+
 // OID returns the object identifier for a variant, or "" when the standard
 // needs a detail (such as the key size) that the file did not reveal.
 func (v Variant) OID() string {
@@ -58,3 +63,27 @@ var oids = map[string]string{
 	"ML-DSA-44": "2.16.840.1.101.3.4.3.17", "ML-DSA-65": "2.16.840.1.101.3.4.3.18", "ML-DSA-87": "2.16.840.1.101.3.4.3.19",
 	"SM2": "1.2.156.10197.1.301", "SM3": "1.2.156.10197.1.401",
 }
+
+// byOID finds an algorithm by its object identifier, which some programs use
+// in place of a name.
+var byOID = sync.OnceValue(func() map[string]Variant {
+	out := map[string]Variant{}
+	for name, oid := range oids {
+		family, hash, _ := strings.Cut(name, "+")
+		v := Variant{Family: family, Hash: hash}
+		for _, f := range []string{"ML-KEM", "ML-DSA"} {
+			if set, ok := strings.CutPrefix(name, f+"-"); ok {
+				v = Variant{Family: f, Set: set}
+			}
+		}
+		if old, taken := out[oid]; !taken || len(v.Name()) < len(old.Name()) {
+			out[oid] = v
+		}
+	}
+	for bits, base := range map[int]int{128: 0, 192: 20, 256: 40} {
+		for mode, arc := range map[string]int{"ecb": 1, "cbc": 2, "ofb": 3, "cfb": 4, "wrap": 5, "gcm": 6, "ccm": 7} {
+			out["2.16.840.1.101.3.4.1."+itoa(base+arc)] = Variant{Family: "AES", Bits: bits, Mode: mode}
+		}
+	}
+	return out
+})

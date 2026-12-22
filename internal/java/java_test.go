@@ -27,8 +27,9 @@ func found(t *testing.T, files ...string) []string {
 		all.Add(code)
 	}
 	var out []string
+	resolver := model.NewResolver(all)
 	for _, c := range all.Calls {
-		strs, hints, open := all.Resolve(c.Arg)
+		strs, hints, open := resolver.Resolve(c.Arg)
 		for _, s := range strs {
 			out = append(out, c.API+": "+s)
 		}

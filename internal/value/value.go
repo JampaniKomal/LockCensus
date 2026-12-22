@@ -17,17 +17,18 @@ type Param struct {
 
 // Value is one abstract value. The zero Value means "nothing is known".
 type Value struct {
-	Strs   []string // possible string contents
-	Hints  []string // partly known strings, with Hole for the missing parts
-	Ints   []int64  // possible numbers
-	Params []Param  // parameters it may come from
-	Fields []string // fields it may come from
-	Sites  []int    // crypto calls in the same method that may have produced it
-	Parts  *[]Value // contents of an array or a string builder under construction
-	Wide   bool     // takes two stack slots in Java (long, double)
+	Strs   []string   // possible string contents
+	Ints   []int64    // possible numbers
+	Params []Param    // parameters it may come from
+	Fields []string   // fields it may come from
+	Calls  []string   // methods that may have returned it
+	Joins  []*[]Value // texts put together from several values
+	Sites  []int      // crypto calls in the same method that may have produced it
+	Parts  *[]Value   // contents of an array or a string builder under construction
+	Wide   bool       // takes two stack slots in Java (long, double)
 }
 
-// Hole marks the unknown part of a hint.
+// Hole marks the unknown part of a joined text.
 const Hole = "?"
 
 // Str returns a value holding one known string.
@@ -38,17 +39,18 @@ func Int(n int64) Value { return Value{Ints: []int64{n}} }
 
 // Known reports whether anything at all is known about v.
 func (v Value) Known() bool {
-	return len(v.Strs)+len(v.Hints)+len(v.Ints)+len(v.Params)+len(v.Fields)+len(v.Sites) > 0 || v.Parts != nil
+	return len(v.Strs)+len(v.Ints)+len(v.Params)+len(v.Fields)+len(v.Calls)+len(v.Joins)+len(v.Sites) > 0 || v.Parts != nil
 }
 
 // Union returns a value that may be a or b.
 func Union(a, b Value) Value {
 	return Value{
 		Strs:   join(a.Strs, b.Strs),
-		Hints:  join(a.Hints, b.Hints),
 		Ints:   join(a.Ints, b.Ints),
 		Params: join(a.Params, b.Params),
 		Fields: join(a.Fields, b.Fields),
+		Calls:  join(a.Calls, b.Calls),
+		Joins:  join(a.Joins, b.Joins),
 		Sites:  join(a.Sites, b.Sites),
 		Parts:  either(a.Parts, b.Parts),
 		Wide:   a.Wide || b.Wide,
@@ -82,27 +84,22 @@ func join[T comparable](a, b []T) []T {
 	return out
 }
 
-// Text joins the parts of a string builder. Unknown parts become Hole.
+// Text joins the parts of a string. When some are not known yet, the parts are
+// kept, because they may be found out later.
 func Text(parts []Value) Value {
-	full, s := true, ""
+	s := ""
 	for _, p := range parts {
 		switch {
-		case len(p.Strs) == 1:
+		case len(p.Strs) == 1 && len(p.Params)+len(p.Fields)+len(p.Calls)+len(p.Joins) == 0:
 			s += p.Strs[0]
-		case len(p.Ints) == 1 && p.Ints[0] >= 0:
+		case len(p.Ints) == 1 && p.Ints[0] >= 0 && len(p.Strs) == 0:
 			s += itoa(p.Ints[0])
 		default:
-			full = false
-			s += Hole
-		}
-		if len(s) > 200 {
-			return Value{}
+			kept := slices.Clone(parts)
+			return Value{Joins: []*[]Value{&kept}}
 		}
 	}
-	if full {
-		return Str(s)
-	}
-	return Value{Hints: []string{s}}
+	return Str(s)
 }
 
 func itoa(n int64) string {

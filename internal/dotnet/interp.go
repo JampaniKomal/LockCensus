@@ -30,7 +30,17 @@ func Read(file string, pe *pefile.File) (*model.Code, Info, error) {
 	}
 	for r := 1; r <= a.rows[tTypeDef]; r++ {
 		if t, p := a.ref(tTypeDef, r, 3); p != 0 {
-			out.Super[a.typeName(tTypeDef, r)] = a.typeName(t, p)
+			if parent := a.typeName(t, p); !strings.HasPrefix(parent, "System.") {
+				out.Super[a.typeName(tTypeDef, r)] = parent
+			}
+		}
+	}
+	for r := 1; r <= a.rows[tInterfaceImpl]; r++ {
+		if t, p := a.ref(tInterfaceImpl, r, 1); p != 0 {
+			if parent := a.typeName(t, p); parent != "" && !strings.HasPrefix(parent, "System.") {
+				child := a.typeName(tTypeDef, a.col(tInterfaceImpl, r, 0))
+				out.Interfaces[child] = append(out.Interfaces[child], parent)
+			}
 		}
 	}
 	return out, a.info(), nil
@@ -61,6 +71,7 @@ type walker struct {
 	live  bool
 	saved map[int]value.Frame
 	calls []*model.Call
+	self  callee
 }
 
 func (w *walker) run(self callee) {
@@ -70,6 +81,7 @@ func (w *walker) run(self callee) {
 			w.out.Calls = append(w.out.Calls, *c)
 		}
 	}()
+	w.self = self
 	w.saved = map[int]value.Frame{}
 	// Arguments use keys from 0; local variables are stored from locals up.
 	w.f = value.Frame{Locals: map[int]value.Value{}}
@@ -184,6 +196,11 @@ func (w *walker) step(pc int) int {
 		}
 		return pc + 5
 	case op == 0x2A:
+		if w.self.sig.text {
+			if v := f.Pop(); worthKeeping(v) {
+				w.out.Returned[w.self.key()] = value.Union(w.out.Returned[w.self.key()], v)
+			}
+		}
 		w.live = false
 	case op <= 0x37: // short branches
 		w.jump(pc, pc+2+int(int8(code[pc+1])), op-0x2B)
@@ -268,6 +285,7 @@ func (w *walker) step(pc int) int {
 		f.Pop()
 		arr := f.Pop()
 		v := unknown
+		v.Fields = arr.Fields
 		if op == 0x9A && arr.Parts != nil {
 			for _, p := range *arr.Parts {
 				v = value.Union(v, p)
@@ -378,14 +396,21 @@ func (w *walker) stepWide(pc int) int {
 }
 
 func (w *walker) store(token int, v value.Value) {
-	keep := len(v.Params) > 0 || len(v.Hints) > 0 || v.Parts != nil && len(*v.Parts) > 0
-	for _, s := range v.Strs {
-		keep = keep || known(s)
-	}
-	if keep {
+	if worthKeeping(v) {
 		name := w.asm.fieldName(token)
 		w.out.Stored[name] = value.Union(w.out.Stored[name], v)
 	}
+}
+
+// worthKeeping limits what is remembered between methods to values that can
+// still turn out to be an algorithm name.
+func worthKeeping(v value.Value) bool {
+	for _, s := range v.Strs {
+		if known(s) {
+			return true
+		}
+	}
+	return len(v.Params)+len(v.Fields)+len(v.Calls)+len(v.Joins) > 0 || v.Parts != nil && len(*v.Parts) > 0
 }
 
 func known(s string) bool {
@@ -433,11 +458,14 @@ func (w *walker) effect(c callee, self value.Value, args []value.Value) value.Va
 		return value.Value{}
 	case !strings.HasPrefix(c.owner, "System.") && !strings.HasPrefix(c.owner, "Microsoft.IdentityModel.") && !strings.HasPrefix(c.owner, "Org.BouncyCastle.") && !strings.Contains(c.owner, "BCrypt"):
 		w.pass(c, args)
+		if c.sig.returns && c.sig.text {
+			return value.Value{Calls: []string{c.key()}}
+		}
 		return value.Value{}
 	}
 
 	if r, ok := byName[full]; ok && r.arg < len(args) && len(args) > r.arg {
-		if len(args) == 1 || len(args[r.arg].Strs)+len(args[r.arg].Hints)+len(args[r.arg].Params)+len(args[r.arg].Fields) > 0 || r.arg > 0 {
+		if len(args) == 1 || args[r.arg].Known() || r.arg > 0 {
 			id, call := w.site(c, r.role)
 			call.Arg = args[r.arg]
 			return value.Value{Sites: []int{id}}
@@ -613,11 +641,7 @@ func (w *walker) fixed(c callee, role model.Role, v catalog.Variant) value.Value
 
 func (w *walker) pass(c callee, args []value.Value) {
 	for i, a := range args {
-		keep := false
-		for _, s := range a.Strs {
-			keep = keep || known(s)
-		}
-		if keep {
+		if (c.sig.types[i] == etString || c.sig.types[i] == etSZArray) && worthKeeping(a) {
 			p := value.Param{Method: c.key(), Index: i}
 			w.out.Passed[p] = value.Union(w.out.Passed[p], a)
 		}

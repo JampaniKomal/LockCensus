@@ -1,11 +1,15 @@
 package java
 
 import (
+	"bytes"
 	"encoding/binary"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/JampaniKomal/LockCensus/internal/catalog"
 	"github.com/JampaniKomal/LockCensus/internal/model"
+	"github.com/JampaniKomal/LockCensus/internal/tables"
 	"github.com/JampaniKomal/LockCensus/internal/value"
 )
 
@@ -17,8 +21,11 @@ func Read(file string, b []byte) (*model.Code, string, error) {
 	}
 	out := model.NewCode()
 	name := strings.ReplaceAll(c.name, "/", ".")
-	if c.super != "" {
+	if c.super != "" && c.super != "java/lang/Object" {
 		out.Super[c.name] = c.super
+	}
+	if len(c.interfaces) > 0 {
+		out.Interfaces[c.name] = c.interfaces
 	}
 	if !c.interesting() {
 		return out, name, nil
@@ -52,10 +59,32 @@ func (c *class) interesting() bool {
 			if _, ok := constantField(owner, name); ok {
 				return true
 			}
+		case tagInt:
+			if tables.Constant(uint32(k.n)) {
+				return true
+			}
+		case tagLong:
+			if tables.Constant(uint32(k.n)) || tables.Constant(uint32(k.n>>32)) {
+				return true
+			}
+		}
+	}
+	// A class that fills a long list of numbers may be carrying an S-box.
+	for _, m := range c.methods {
+		if len(m.code) > 1000 && bytes.Count(m.code, []byte{opBastore})+bytes.Count(m.code, []byte{opIastore}) > 60 {
+			return true
 		}
 	}
 	return false
 }
+
+// Array stores that matter to the search for tables.
+const (
+	opIastore = 79
+	opLastore = 80
+	opBastore = 84
+	opSastore = 86
+)
 
 // known reports whether a string names an algorithm, a curve, a TLS version or
 // a TLS cipher suite.
@@ -85,6 +114,8 @@ type walker struct {
 	live  bool
 	saved map[int]value.Frame // frames waiting at branch targets
 	calls []*model.Call       // calls found in this method, indexed by site
+	fill  map[int][]byte      // numbers stored into arrays, by kind of store
+	loose []byte              // 32-bit numbers used anywhere in the method
 }
 
 func (w *walker) run() {
@@ -94,7 +125,9 @@ func (w *walker) run() {
 		for _, c := range w.calls {
 			w.out.Calls = append(w.out.Calls, *c)
 		}
+		w.tables()
 	}()
+	w.fill = map[int][]byte{}
 	w.saved = map[int]value.Frame{}
 	w.f = value.Frame{Locals: map[int]value.Value{}}
 	w.live = true
@@ -112,6 +145,10 @@ func (w *walker) run() {
 		if wideType(t) {
 			slot++
 		}
+	}
+	if w.class.super == "java/lang/Enum" && w.method.name == "<init>" && len(in) > 0 {
+		// Every enum constant gets its name as the first argument.
+		w.out.Stored[w.class.name+model.EnumName] = w.f.Locals[1]
 	}
 	handler := map[int]bool{}
 	for _, h := range w.method.handlers {
@@ -186,7 +223,11 @@ func (w *walker) step(code []byte, pc int) int {
 		w.load(u2(code[pc+1:]))
 		return pc + 3
 	case op == 20:
-		f.Push(wide)
+		v := wide
+		if k := w.class.at(u2(code[pc+1:])); k.tag == tagLong {
+			v.Ints = []int64{k.n}
+		}
+		f.Push(v)
 		return pc + 3
 	case op <= 25: // load with index
 		w.loadLocal(int(code[pc+1]), op == 22 || op == 24)
@@ -198,10 +239,8 @@ func (w *walker) step(code []byte, pc int) int {
 		f.Pop()
 		arr := f.Pop()
 		var v value.Value
-		if op == 50 && arr.Parts != nil {
-			for _, p := range *arr.Parts {
-				v = value.Union(v, p)
-			}
+		if op == 50 {
+			v = contents(arr)
 		}
 		v.Wide = op == 47 || op == 49
 		f.Push(v)
@@ -213,6 +252,7 @@ func (w *walker) step(code []byte, pc int) int {
 	case op <= 86: // array store
 		v := f.Pop()
 		f.Pop()
+		w.stored(op, v)
 		if arr := f.Pop(); op == 83 && arr.Parts != nil && len(*arr.Parts) < 512 {
 			*arr.Parts = append(*arr.Parts, v)
 		}
@@ -269,6 +309,9 @@ func (w *walker) step(code []byte, pc int) int {
 		return pc + 2
 	case op == 170 || op == 171:
 		return w.tableJump(code, pc, op)
+	case op == 176: // return an object
+		w.returned(f.Pop())
+		w.live = false
 	case op <= 177: // return
 		w.live = false
 	case op <= 181:
@@ -458,6 +501,7 @@ func (w *walker) load(i int) {
 	case tagString:
 		w.f.Push(value.Str(w.class.text(k.a)))
 	case tagInt:
+		w.loose = binary.LittleEndian.AppendUint32(w.loose, uint32(k.n))
 		w.f.Push(value.Int(k.n))
 	default:
 		w.f.Push(value.Value{})
@@ -490,8 +534,15 @@ func (w *walker) field(op, i int) {
 			w.site(r, owner, name)
 		}
 		v := value.Value{Wide: wideType(desc)}
-		if desc == "Ljava/lang/String;" || desc == "[Ljava/lang/String;" {
+		switch {
+		case textType(desc):
 			v.Fields = []string{key}
+		case strings.HasPrefix(desc, "Ljava/util/"):
+			v.Fields = []string{key + inside}
+		case strings.HasSuffix(owner, "ObjectIdentifiers"):
+			if n, ok := catalog.IdentifierName(name); ok {
+				v.Strs = []string{n}
+			}
 		}
 		f.Push(v)
 	default: // putstatic, putfield
@@ -499,8 +550,73 @@ func (w *walker) field(op, i int) {
 		if op == 181 {
 			f.Pop()
 		}
-		if desc == "Ljava/lang/String;" && worthKeeping(v) || desc == "[Ljava/lang/String;" && v.Parts != nil {
+		switch {
+		case textType(desc) && worthKeeping(v):
 			w.out.Stored[key] = value.Union(w.out.Stored[key], v)
+		case strings.HasPrefix(desc, "Ljava/util/") && v.Parts != nil:
+			w.out.Stored[key+inside] = value.Union(w.out.Stored[key+inside], v)
+		}
+	}
+}
+
+// inside marks the contents of a map or list held in a field.
+const inside = "[]"
+
+func textType(desc string) bool {
+	return desc == "Ljava/lang/String;" || desc == "[Ljava/lang/String;"
+}
+
+// contents returns what taking one item out of an array, list or map can give.
+func contents(v value.Value) value.Value {
+	out := value.Value{Fields: v.Fields, Calls: v.Calls, Params: v.Params}
+	if v.Parts != nil {
+		for _, p := range *v.Parts {
+			out = value.Union(out, p)
+		}
+	}
+	return out
+}
+
+func (w *walker) returned(v value.Value) {
+	_, out := params(w.method.desc)
+	if (textType(out) || strings.HasPrefix(out, "Ljava/util/")) && worthKeeping(v) {
+		key := w.class.name + "." + w.method.name + w.method.desc
+		w.out.Returned[key] = value.Union(w.out.Returned[key], v)
+	}
+}
+
+// stored remembers numbers written into arrays, so that tables such as the AES
+// S-box can be recognised in code that carries its own.
+func (w *walker) stored(op int, v value.Value) {
+	n := int64(0)
+	if len(v.Ints) == 1 {
+		n = v.Ints[0]
+	}
+	switch op {
+	case opBastore:
+		w.fill[op] = append(w.fill[op], byte(n))
+	case opSastore:
+		w.fill[op] = binary.LittleEndian.AppendUint16(w.fill[op], uint16(n))
+	case opIastore:
+		w.fill[op] = binary.LittleEndian.AppendUint32(w.fill[op], uint32(n))
+		// Small tables are often kept in int arrays, one byte per number.
+		w.fill[-op] = append(w.fill[-op], byte(n))
+	case opLastore:
+		w.fill[op] = binary.LittleEndian.AppendUint64(w.fill[op], uint64(n))
+	}
+}
+
+func (w *walker) tables() {
+	seen := map[string]bool{}
+	for _, b := range append(slices.Collect(maps.Values(w.fill)), w.loose) {
+		if len(b) < 8 {
+			continue
+		}
+		for _, h := range tables.Find(b) {
+			if n := h.Variant.Name(); !seen[n] {
+				seen[n] = true
+				w.out.Calls = append(w.out.Calls, model.Call{File: w.file, Where: w.where, Caller: w.caller, API: h.What, Fixed: &h.Variant, Table: true})
+			}
 		}
 	}
 }
@@ -513,12 +629,16 @@ func worthKeeping(v value.Value) bool {
 			return true
 		}
 	}
-	return len(v.Params) > 0 || len(v.Hints) > 0
+	return len(v.Params)+len(v.Fields)+len(v.Calls)+len(v.Joins) > 0 || v.Parts != nil && len(*v.Parts) > 0
 }
 
 func (w *walker) create(i int) {
 	owner := w.class.className(i)
 	if owner == "java/lang/StringBuilder" || owner == "java/lang/StringBuffer" {
+		w.f.Push(value.Value{Parts: &[]value.Value{}})
+		return
+	}
+	if strings.HasPrefix(owner, "java/util/") && (strings.HasSuffix(owner, "Map") || strings.HasSuffix(owner, "List") || strings.HasSuffix(owner, "Set")) {
 		w.f.Push(value.Value{Parts: &[]value.Value{}})
 		return
 	}
@@ -558,11 +678,19 @@ func (w *walker) invoke(op, i int) {
 		for _, s := range self.Sites {
 			w.calls[s].Bits = args[0]
 		}
+	case strings.HasPrefix(owner, "java/util/"):
+		result = w.collection(op, name, self, args)
 	default:
 		if r, ok := match(owner, name); ok {
 			w.record(r, owner, name, in, args, &result)
 		} else if !strings.HasPrefix(owner, "java/") && !strings.HasPrefix(owner, "javax/") {
-			w.pass(full+desc, args)
+			w.pass(full+desc, in, args)
+			if textType(out) || strings.HasPrefix(out, "Ljava/util/") {
+				result.Calls = []string{full + desc}
+				if len(in) == 0 && (name == "name" || name == "toString") {
+					result.Fields = []string{owner + model.EnumName}
+				}
+			}
 		}
 	}
 	if out != "V" {
@@ -585,17 +713,50 @@ func (w *walker) record(r rule, owner, name string, in []string, args []value.Va
 	result.Sites = []int{id}
 }
 
-func (w *walker) pass(method string, args []value.Value) {
+func (w *walker) pass(method string, in []string, args []value.Value) {
 	for i, a := range args {
-		keep := a.Parts != nil && len(*a.Parts) > 0
-		for _, s := range a.Strs {
-			keep = keep || known(s)
-		}
-		if keep {
+		if textType(in[i]) && worthKeeping(a) {
 			p := value.Param{Method: method, Index: i}
 			w.out.Passed[p] = value.Union(w.out.Passed[p], a)
 		}
 	}
+}
+
+// collection follows values into and out of the standard maps and lists.
+func (w *walker) collection(op int, name string, self value.Value, args []value.Value) value.Value {
+	if op == 184 { // List.of, Arrays.asList, Collections.unmodifiableMap ...
+		switch name {
+		case "of", "asList", "singletonList", "singleton":
+			parts := slices.Clone(args)
+			if len(args) == 1 && args[0].Parts != nil {
+				parts = *args[0].Parts
+			}
+			return value.Value{Parts: &parts}
+		case "unmodifiableMap", "unmodifiableList", "unmodifiableSet", "unmodifiableCollection", "synchronizedMap", "stream":
+			return args[0]
+		}
+		return value.Value{}
+	}
+	switch name {
+	case "put", "add", "putIfAbsent", "addLast", "offer":
+		if len(args) == 0 {
+			break
+		}
+		v := args[len(args)-1]
+		if self.Parts != nil && len(*self.Parts) < 512 {
+			*self.Parts = append(*self.Parts, v)
+		}
+		for _, f := range self.Fields {
+			if strings.HasSuffix(f, inside) && worthKeeping(v) {
+				w.out.Stored[f] = value.Union(w.out.Stored[f], v)
+			}
+		}
+	case "get", "getOrDefault", "next", "getFirst", "getLast", "remove", "poll", "getValue", "orElse":
+		return contents(self)
+	case "iterator", "values", "stream", "listIterator", "entrySet", "keySet":
+		return self
+	}
+	return value.Value{}
 }
 
 func builder(self value.Value, name string, args []value.Value, in []string) value.Value {

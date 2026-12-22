@@ -91,7 +91,7 @@ func init() {
 	add("other", []string{"keygen"}, Replace, 0, whyShor, "ML-KEM for key exchange, ML-DSA for signatures", "EC", "Curve25519")
 
 	// Post-quantum algorithms.
-	add("kem", fnKEM, QuantumSafe, 0, whyPQ, "", "ML-KEM", "HQC", "NTRU", "FrodoKEM", "BIKE", "Classic McEliece")
+	add("kem", fnKEM, QuantumSafe, 0, whyPQ, "", "ML-KEM", "HQC", "NTRU", "FrodoKEM", "BIKE", "Classic McEliece", "NTRU Prime")
 	add("kem", fnKEM, QuantumSafe, 0, "The draft version of ML-KEM. It does not interoperate with the final standard.", "ML-KEM (FIPS 203)", "Kyber")
 	add("signature", fnSign, QuantumSafe, 0, whyPQ, "", "ML-DSA", "SLH-DSA", "LMS", "XMSS", "FN-DSA")
 	add("signature", fnSign, QuantumSafe, 0, "The draft version of ML-DSA. It does not interoperate with the final standard.", "ML-DSA (FIPS 204)", "Dilithium")
@@ -103,7 +103,7 @@ func init() {
 	add("stream-cipher", fnEnc, OK, 256, whyFine, "", "ChaCha20", "Salsa20")
 	add("block-cipher", fnEnc, Unsafe, 56, "Its 56-bit key can be tried in full in about a day.", toAES, "DES")
 	add("block-cipher", fnEnc, Unsafe, 112, "NIST stopped allowing it for encryption after 2023. "+why64, toAES, "3DES")
-	add("block-cipher", fnEnc, Unsafe, 0, why64, toAES, "Blowfish", "IDEA", "CAST5", "RC5", "RC2", "Skipjack", "GOST 28147")
+	add("block-cipher", fnEnc, Unsafe, 0, why64, toAES, "Blowfish", "IDEA", "CAST5", "RC5", "RC2", "Skipjack", "GOST 28147", "XTEA")
 	add("stream-cipher", fnEnc, Unsafe, 0, "Its output is not random enough, and TLS banned it in 2015.", toAES, "RC4")
 
 	// Hashes.
@@ -111,6 +111,7 @@ func init() {
 	add("hash", fnHash, Unsafe, 0, "Two different files with the same hash have been made in practice. NIST retires it by the end of 2030.", toSHA2, "SHA-1")
 	add("hash", fnHash, OK, 0, whyFine, "", "SHA-224", "SHA-256", "SHA-384", "SHA-512", "SHA-512/256", "SHA-512/224",
 		"SHA3-224", "SHA3-256", "SHA3-384", "SHA3-512", "Keccak", "BLAKE2", "BLAKE2b", "BLAKE2s", "BLAKE3", "SM3", "Whirlpool")
+	add("hash", fnHash, Unsafe, 0, "Its 128-bit security design is outdated and it is rarely checked.", toSHA2, "RIPEMD-128", "RIPEMD-256")
 	add("hash", fnHash, OK, 80, "No practical attack is known, but its 160-bit output is short by today's standard.", toSHA2, "RIPEMD-160", "Tiger")
 	add("xof", fnHash, OK, 0, whyFine, "", "SHAKE128", "SHAKE256")
 

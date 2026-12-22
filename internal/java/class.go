@@ -12,6 +12,7 @@ import (
 // class is the part of a .class file that the scanner needs.
 type class struct {
 	name, super string
+	interfaces  []string
 	pool        []constant
 	methods     []method
 	bootstraps  [][]int // constant pool indexes of bootstrap arguments
@@ -117,7 +118,9 @@ func parse(b []byte) (c *class, err error) {
 	r.need(2) // access flags
 	c.name = c.className(r.u2())
 	c.super = c.className(r.u2())
-	r.need(2 * r.u2()) // interfaces
+	for range r.u2() {
+		c.interfaces = append(c.interfaces, c.className(r.u2()))
+	}
 	for range r.u2() { // fields
 		r.need(6)
 		skipAttributes(r)

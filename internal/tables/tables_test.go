@@ -92,6 +92,9 @@ func TestRunsOfOneByteAreQuiet(t *testing.T) {
 func TestFindScatteredConstants(t *testing.T) {
 	for _, c := range get().clusters {
 		var b []byte
+		if c.not != nil {
+			b = append(b, noise(64, 99)...)
+		}
 		for i, w := range c.words {
 			b = append(b, noise(7+i%5, uint64(i))...)
 			b = append(b, le32([]uint32{w})...)

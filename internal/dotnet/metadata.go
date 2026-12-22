@@ -424,6 +424,7 @@ func dotted(ns, name string) string {
 type signature struct {
 	this    bool
 	returns bool
+	text    bool   // returns a string or an array
 	types   []byte // element type of each parameter
 }
 
@@ -468,6 +469,7 @@ func parseSignature(b []byte) (s signature, ok bool) {
 	p += n
 	et, p := skipType(b, p)
 	s.returns = et != etVoid
+	s.text = et == etString || et == etSZArray
 	for range count {
 		if p < len(b) && b[p] == etSentinel {
 			p++

@@ -18,6 +18,9 @@ func Parse(name string) (Variant, bool) {
 	if v, ok := fixed[s]; ok {
 		return v, true
 	}
+	if v, ok := byOID()[s]; ok {
+		return v, true
+	}
 	if v, ok := parsePBE(s); ok {
 		return v, true
 	}
@@ -60,7 +63,7 @@ var fixed = map[string]Variant{
 	"ML-DSA": {Family: "ML-DSA"}, "ML-DSA-44": {Family: "ML-DSA", Set: "44"}, "ML-DSA-65": {Family: "ML-DSA", Set: "65"}, "ML-DSA-87": {Family: "ML-DSA", Set: "87"},
 	"SLH-DSA": {Family: "SLH-DSA"}, "KYBER": {Family: "Kyber"}, "DILITHIUM": {Family: "Dilithium"}, "SPHINCSPLUS": {Family: "SLH-DSA"},
 	"FALCON": {Family: "FN-DSA"}, "FN-DSA": {Family: "FN-DSA"}, "LMS": {Family: "LMS"}, "HSS/LMS": {Family: "LMS"}, "XMSS": {Family: "XMSS"},
-	"HQC": {Family: "HQC"}, "NTRU": {Family: "NTRU"}, "BIKE": {Family: "BIKE"}, "FRODO": {Family: "FrodoKEM"}, "CMCE": {Family: "Classic McEliece"},
+	"HQC": {Family: "HQC"}, "NTRU": {Family: "NTRU"}, "SNTRUP761": {Family: "NTRU Prime"}, "XTEA": {Family: "XTEA"}, "TEA": {Family: "XTEA"}, "SIPHASH": {Family: "SipHash"}, "BIKE": {Family: "BIKE"}, "FRODO": {Family: "FrodoKEM"}, "CMCE": {Family: "Classic McEliece"},
 	"SCRYPT": {Family: "scrypt"}, "BCRYPT": {Family: "bcrypt"}, "PBKDF2": {Family: "PBKDF2"}, "HKDF": {Family: "HKDF"},
 	"ARGON2": {Family: "Argon2"}, "ARGON2ID": {Family: "Argon2"}, "ARGON2I": {Family: "Argon2"}, "SP800_108_CTR_HMAC": {Family: "SP800-108"},
 	"AES-GMAC": {Family: "AES", Mode: "gmac"}, "AES-CMAC": {Family: "AES", Mode: "cmac"}, "AESCMAC": {Family: "AES", Mode: "cmac"},
@@ -88,7 +91,7 @@ var hashes = map[string]string{
 	"SHA3-224": "SHA3-224", "SHA3-256": "SHA3-256", "SHA3-384": "SHA3-384", "SHA3-512": "SHA3-512",
 	"KECCAK-256": "Keccak", "KECCAK256": "Keccak", "KECCAK": "Keccak", "KECCAK-512": "Keccak",
 	"SHAKE128": "SHAKE128", "SHAKE-128": "SHAKE128", "SHAKE256": "SHAKE256", "SHAKE-256": "SHAKE256",
-	"RIPEMD160": "RIPEMD-160", "RIPEMD-160": "RIPEMD-160", "RMD160": "RIPEMD-160", "WHIRLPOOL": "Whirlpool", "TIGER": "Tiger",
+	"RIPEMD160": "RIPEMD-160", "RIPEMD-160": "RIPEMD-160", "RMD160": "RIPEMD-160", "RIPEMD128": "RIPEMD-128", "RIPEMD-128": "RIPEMD-128", "RIPEMD256": "RIPEMD-256", "RIPEMD-256": "RIPEMD-256", "WHIRLPOOL": "Whirlpool", "TIGER": "Tiger",
 	"BLAKE2B": "BLAKE2b", "BLAKE2B-256": "BLAKE2b", "BLAKE2B-512": "BLAKE2b", "BLAKE2B512": "BLAKE2b", "BLAKE2S": "BLAKE2s", "BLAKE2S-256": "BLAKE2s", "BLAKE2S256": "BLAKE2s",
 	"BLAKE3": "BLAKE3", "SM3": "SM3",
 }
@@ -317,4 +320,20 @@ func ParseAny(s string) (Variant, bool) {
 		return Variant{}, false
 	}
 	return Parse(s)
+}
+
+// IdentifierName reads the names that Bouncy Castle gives to standard object
+// identifiers, such as RC2_CBC, id_aes256_GCM and sha256WithRSAEncryption.
+func IdentifierName(field string) (string, bool) {
+	n := strings.TrimSuffix(strings.TrimPrefix(field, "id_"), "Encryption")
+	n = strings.NewReplacer("des_EDE3_CBC", "DES-EDE3-CBC", "ecdsa_with_", "", "id_", "").Replace(n)
+	if strings.HasPrefix(field, "ecdsa_with_") {
+		n += "withECDSA"
+	}
+	for _, try := range []string{n, strings.ReplaceAll(n, "_", "-")} {
+		if _, ok := Parse(try); ok {
+			return try, true
+		}
+	}
+	return "", false
 }

@@ -105,14 +105,15 @@ type scanner struct {
 	slots chan struct{}
 	wait  sync.WaitGroup
 
-	mu     sync.Mutex
-	report *model.Report
-	code   *model.Code
-	proofs []proof
-	tls    []tlsProof
-	notes  map[model.Note]bool
-	total  int64
-	files  int
+	mu       sync.Mutex
+	report   *model.Report
+	code     *model.Code
+	resolver *model.Resolver
+	proofs   []proof
+	tls      []tlsProof
+	notes    map[model.Note]bool
+	total    int64
+	files    int
 }
 
 // proof is one algorithm with one piece of evidence, before merging.
@@ -614,6 +615,7 @@ func list(items []string) string {
 
 // finish turns the collected calls and proofs into the final report.
 func (s *scanner) finish() {
+	s.resolver = model.NewResolver(s.code)
 	for _, c := range s.code.Calls {
 		s.settle(c)
 	}

@@ -130,5 +130,5 @@ func constantField(owner, name string) (rule, bool) {
 var passThrough = map[string]bool{
 	"java/lang/String.toUpperCase": true, "java/lang/String.toLowerCase": true, "java/lang/String.trim": true, "java/lang/String.toString": true,
 	"java/lang/String.intern": true, "java/lang/String.valueOf": true, "java/lang/String.strip": true, "java/util/Objects.requireNonNull": true,
-	"java/lang/Object.toString": true,
+	"java/lang/Object.toString": true, "org/bouncycastle/asn1/ASN1ObjectIdentifier.getId": true, "org/bouncycastle/asn1/ASN1ObjectIdentifier.toString": true,
 }

@@ -33,6 +33,7 @@ func readSample(t *testing.T) (*model.Code, Info) {
 // describe turns the calls made inside one class into short lines.
 func describe(code *model.Code, class string) []string {
 	var out []string
+	resolver := model.NewResolver(code)
 	for _, c := range code.Calls {
 		if !strings.HasPrefix(c.Where, class+".") {
 			continue
@@ -42,7 +43,7 @@ func describe(code *model.Code, class string) []string {
 			out = append(out, line+" = "+c.Fixed.Name()+extra(c))
 			continue
 		}
-		strs, _, open := code.Resolve(c.Arg)
+		strs, _, open := resolver.Resolve(c.Arg)
 		for _, s := range strs {
 			out = append(out, line+" = "+s)
 		}

@@ -36,6 +36,7 @@ type cluster struct {
 	words  []uint32
 	need   int
 	window int
+	not    []uint32 // numbers that mean it is a different algorithm after all
 }
 
 type index struct {
@@ -46,6 +47,9 @@ type index struct {
 }
 
 type wordRef struct{ cluster, word int }
+
+// veto is the word number of a "not" entry.
+const veto = -1
 
 const minPattern = 16
 
@@ -180,15 +184,20 @@ func build() *index {
 
 	// Constants that usually sit inside the code.
 	x.clusters = []cluster{
-		{fam("SHA-1"), "SHA-1 round constants", []uint32{scaledRoot(2, 2), scaledRoot(3, 2), scaledRoot(5, 2), scaledRoot(10, 2)}, 4, 8 << 10},
-		{fam("MD5"), "MD5 round constants", md5T(), 40, 16 << 10},
-		{fam("RIPEMD-160"), "RIPEMD-160 round constants", []uint32{scaledRoot(2, 3), scaledRoot(3, 3), scaledRoot(5, 3), scaledRoot(7, 3), scaledRoot(7, 2)}, 5, 16 << 10},
-		{fam("SHA-256"), "SHA-256 round constants", k256, 40, 16 << 10},
-		{fam("SM3"), "SM3 start values", []uint32{0x7380166f, 0x4914b2b9, 0x172442d7, 0xda8a0600, 0xa96f30bc, 0x163138aa, 0xe38dee4d, 0xb0fb0e4e}, 8, 1 << 10},
+		{v: fam("SHA-1"), what: "SHA-1 round constants", words: []uint32{scaledRoot(2, 2), scaledRoot(3, 2), scaledRoot(5, 2), scaledRoot(10, 2)}, need: 4, window: 8 << 10},
+		// MD4 uses two of the four SHA-1 numbers, and RIPEMD-160 uses those two as well.
+		{v: fam("MD4"), what: "MD4 round constants", words: []uint32{scaledRoot(2, 2), scaledRoot(3, 2)}, need: 2, window: 8 << 10, not: []uint32{scaledRoot(5, 2), scaledRoot(10, 2), scaledRoot(2, 3), scaledRoot(7, 2)}},
+		{v: fam("MD5"), what: "MD5 round constants", words: md5T(), need: 40, window: 16 << 10},
+		{v: fam("RIPEMD-160"), what: "RIPEMD-160 round constants", words: []uint32{scaledRoot(2, 3), scaledRoot(3, 3), scaledRoot(5, 3), scaledRoot(7, 3), scaledRoot(7, 2)}, need: 5, window: 16 << 10},
+		{v: fam("SHA-256"), what: "SHA-256 round constants", words: k256, need: 40, window: 16 << 10},
+		{v: fam("SM3"), what: "SM3 start values", words: []uint32{0x7380166f, 0x4914b2b9, 0x172442d7, 0xda8a0600, 0xa96f30bc, 0x163138aa, 0xe38dee4d, 0xb0fb0e4e}, need: 8, window: 1 << 10},
 	}
 	for c, cl := range x.clusters {
 		for w, word := range cl.words {
 			x.words[word] = append(x.words[word], wordRef{c, w})
+		}
+		for _, word := range cl.not {
+			x.words[word] = append(x.words[word], wordRef{c, veto})
 		}
 	}
 	mark := func(key uint32) { x.first[uint16(key)] = true }
@@ -202,6 +211,12 @@ func build() *index {
 }
 
 type wordHit struct{ word, offset int }
+
+// Constant reports whether n is a number that some algorithm is built on.
+func Constant(n uint32) bool {
+	x := get()
+	return x.words[n] != nil || x.patterns[n] != nil
+}
 
 // Find reports every algorithm whose table appears in b, once each.
 func Find(b []byte) []Hit {
@@ -241,6 +256,9 @@ func Find(b []byte) []Hit {
 // match slides a window over the hits, which are in file order, and counts the
 // different numbers inside it.
 func (c cluster) match(hits []wordHit) (int, bool) {
+	if c.not != nil && slices.ContainsFunc(hits, func(h wordHit) bool { return h.word == veto }) {
+		return 0, false
+	}
 	count := map[int]int{}
 	start := 0
 	for end, h := range hits {

@@ -19,11 +19,14 @@ func (s *scanner) settle(c model.Call) {
 	evidence := func(what string) model.Evidence {
 		return model.Evidence{Level: level, File: c.File, Where: strings.TrimPrefix(c.Where, "System."), What: what}
 	}
+	if c.Table && level == model.Used {
+		level = model.BuiltIn
+	}
 	if c.Fixed != nil {
 		s.proofs = append(s.proofs, proof{refine(*c.Fixed, c), evidence(c.API)})
 		return
 	}
-	names, hints, open := s.code.Resolve(c.Arg)
+	names, hints, open := s.resolver.Resolve(c.Arg)
 	for _, n := range names {
 		what := fmt.Sprintf("%s(%q)", c.API, n)
 		switch c.Role {
@@ -97,7 +100,7 @@ func refine(v catalog.Variant, c model.Call) catalog.Variant {
 			v.Use, v.Mode = "encryption", ""
 		}
 		// Java uses ECB when the name does not mention a mode.
-		if c.API == "Cipher.getInstance" && v.Mode == "" && len(c.Arg.Hints) == 0 {
+		if c.API == "Cipher.getInstance" && v.Mode == "" && len(c.Arg.Joins) == 0 {
 			if f, _ := catalog.Lookup(v.Family); f.Primitive == "block-cipher" {
 				v.Mode = "ecb"
 			}
