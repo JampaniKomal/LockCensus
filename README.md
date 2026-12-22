@@ -39,6 +39,8 @@ lockcensus scan "C:\Program Files\Vendor App" -format csv -o cbom.csv       the 
 lockcensus diff old-version new-version                                     did the vendor really remove it?
 ```
 
+A finished example is in [docs/sample-report.html](docs/sample-report.html). Download it and open it in a browser.
+
 ## How to read the result
 
 | Proof | Meaning |
