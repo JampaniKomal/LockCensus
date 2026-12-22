@@ -98,3 +98,11 @@ ssh.net:2026.0.1
 
 stackexchange.redis:3.6.0
   extra  SHA-1: used StackExchange.Redis.RedisServer+ScriptHash.Hash SHA1.Create
+
+## What went wrong
+
+Five packages came back empty. The scanner closed an archive while its workers were still reading from it, so whole
+files were skipped at random. The report listed them under "NOT READ", but a normal package must not end up there.
+
+With only that bug fixed and nothing else changed, the same code finds 76 of 83 (91.6%) with 4 false alarms. The key has
+83 answers here instead of 82, because one missing answer was added afterwards. See "corrected" in key-dotnet.txt.

@@ -6,6 +6,9 @@
 # The rules are those of key-java.txt, with one addition. In .NET a signature and its hash are chosen in separate
 # steps, so RSA, DSA and ECDSA are listed without a hash, and the hash is listed on its own when the code names it.
 #
+# "corrected" marks an answer added after the first attempt. The list I worked from had skipped lines that start with
+# "using (", so I missed this one. I then checked every program again with the fixed list, and found no other.
+#
 # Left out: MimeKit.Cryptography. It picks algorithms by OpenPGP tag numbers and long identifier tables, and I could
 # not write a key for it that two readers would agree on.
 
@@ -139,3 +142,4 @@ bcrypt | BCrypt.cs | own
 
 program stackexchange.redis:3.6.0
 SHA-256 | ConnectionAttemptCompletedEventArgs.cs:93
+SHA-1 | RedisServer.cs:915 | corrected

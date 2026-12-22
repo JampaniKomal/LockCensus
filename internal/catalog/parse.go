@@ -63,7 +63,7 @@ var fixed = map[string]Variant{
 	"ML-DSA": {Family: "ML-DSA"}, "ML-DSA-44": {Family: "ML-DSA", Set: "44"}, "ML-DSA-65": {Family: "ML-DSA", Set: "65"}, "ML-DSA-87": {Family: "ML-DSA", Set: "87"},
 	"SLH-DSA": {Family: "SLH-DSA"}, "KYBER": {Family: "Kyber"}, "DILITHIUM": {Family: "Dilithium"}, "SPHINCSPLUS": {Family: "SLH-DSA"},
 	"FALCON": {Family: "FN-DSA"}, "FN-DSA": {Family: "FN-DSA"}, "LMS": {Family: "LMS"}, "HSS/LMS": {Family: "LMS"}, "XMSS": {Family: "XMSS"},
-	"HQC": {Family: "HQC"}, "NTRU": {Family: "NTRU"}, "SNTRUP761": {Family: "NTRU Prime"}, "XTEA": {Family: "XTEA"}, "TEA": {Family: "XTEA"}, "SIPHASH": {Family: "SipHash"}, "BIKE": {Family: "BIKE"}, "FRODO": {Family: "FrodoKEM"}, "CMCE": {Family: "Classic McEliece"},
+	"HQC": {Family: "HQC"}, "NTRU": {Family: "NTRU"}, "SNTRUP761": {Family: "NTRU Prime"}, "XTEA": {Family: "XTEA"}, "ZIPCRYPTO": {Family: "ZipCrypto"}, "TEA": {Family: "XTEA"}, "SIPHASH": {Family: "SipHash"}, "BIKE": {Family: "BIKE"}, "FRODO": {Family: "FrodoKEM"}, "CMCE": {Family: "Classic McEliece"},
 	"SCRYPT": {Family: "scrypt"}, "BCRYPT": {Family: "bcrypt"}, "PBKDF2": {Family: "PBKDF2"}, "HKDF": {Family: "HKDF"},
 	"ARGON2": {Family: "Argon2"}, "ARGON2ID": {Family: "Argon2"}, "ARGON2I": {Family: "Argon2"}, "SP800_108_CTR_HMAC": {Family: "SP800-108"},
 	"AES-GMAC": {Family: "AES", Mode: "gmac"}, "AES-CMAC": {Family: "AES", Mode: "cmac"}, "AESCMAC": {Family: "AES", Mode: "cmac"},

@@ -26,6 +26,9 @@ var bouncy = map[string]Variant{
 	"ecdhbasicagreement": {Family: "ECDH"}, "ecdhcbasicagreement": {Family: "ECDH"}, "dhbasicagreement": {Family: "DH"}, "dhagreement": {Family: "DH"},
 	"x25519agreement": {Family: "X25519"}, "x448agreement": {Family: "X448"}, "ecmqvbasicagreement": {Family: "ECMQV"},
 
+	// Static classes in Math.EC.Rfc7748 and Rfc8032.
+	"ed25519": {Family: "Ed25519"}, "ed448": {Family: "Ed448"}, "x25519": {Family: "X25519"}, "x448": {Family: "X448"},
+
 	"hmac": {Family: "HMAC"}, "cmac": {Family: "CMAC"}, "poly1305": {Family: "Poly1305"}, "gmac": {Family: "GMAC"},
 	"rsakeypairgenerator": {Family: "RSA"}, "eckeypairgenerator": {Family: "EC"}, "dhkeypairgenerator": {Family: "DH"}, "dsakeypairgenerator": {Family: "DSA"},
 	"ed25519keypairgenerator": {Family: "Ed25519"}, "x25519keypairgenerator": {Family: "X25519"},
@@ -38,7 +41,7 @@ var bouncy = map[string]Variant{
 	"ntrukeypairgenerator": {Family: "NTRU"}, "hqckeypairgenerator": {Family: "HQC"}, "frodokeypairgenerator": {Family: "FrodoKEM"}, "cmcekeypairgenerator": {Family: "Classic McEliece"}, "bikekeypairgenerator": {Family: "BIKE"},
 }
 
-var bouncyPackage = regexp.MustCompile(`(?i)(^|\.)org\.bouncycastle\.(crypto|pqc)\.`)
+var bouncyPackage = regexp.MustCompile(`(?i)(^|\.)org\.bouncycastle\.(crypto|pqc|math\.ec\.rfc(7748|8032))\.`)
 
 // BouncyClass maps a full Bouncy Castle class name to an algorithm. Copies that
 // a vendor moved into its own package still match.

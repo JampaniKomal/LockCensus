@@ -80,7 +80,7 @@ func match(owner, name string) (rule, bool) {
 		if v, ok := catalog.Parse(name); ok {
 			return fixed(model.RoleDigest, v)
 		}
-	case name == "<init>" || name == "hashpw" || name == "generate":
+	case name == "<init>" || name == "hashpw" || name == "generate" || strings.Contains(owner, "/rfc7748/") || strings.Contains(owner, "/rfc8032/"):
 		switch {
 		case strings.HasSuffix(owner, "/jbcrypt/BCrypt"), strings.HasSuffix(owner, "security/crypto/bcrypt/BCrypt"), strings.HasSuffix(owner, "/BCryptPasswordEncoder"):
 			return fixed(model.RoleKDF, catalog.Variant{Family: "bcrypt"})

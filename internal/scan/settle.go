@@ -22,6 +22,12 @@ func (s *scanner) settle(c model.Call) {
 	if c.Table && level == model.Used {
 		level = model.BuiltIn
 	}
+	if c.Guess {
+		if level == model.BuiltIn {
+			s.guesses = append(s.guesses, c)
+		}
+		return
+	}
 	if c.Fixed != nil {
 		s.proofs = append(s.proofs, proof{refine(*c.Fixed, c), evidence(c.API)})
 		return
@@ -105,10 +111,27 @@ func refine(v catalog.Variant, c model.Call) catalog.Variant {
 				v.Mode = "ecb"
 			}
 		}
+	case model.RoleMAC:
+		if f, _ := catalog.Lookup(v.Family); f.Primitive == "hash" { // CreateHMAC(HashAlgorithmName.SHA1)
+			v = catalog.Variant{Family: "HMAC", Hash: v.Family}
+		}
 	case model.RoleSignature:
 		if v.Family == "RSA" && v.Hash == "" {
 			v.Use = "signature"
 		}
 	}
 	return v
+}
+
+// ask turns class names into questions, unless the algorithm was found anyway.
+func (s *scanner) ask() {
+	found := map[string]bool{}
+	for _, p := range s.proofs {
+		found[p.v.Family] = true
+	}
+	for _, g := range s.guesses {
+		if f := g.Fixed.Family; !found[f] {
+			s.question(g.File, fmt.Sprintf("The program has a class of its own named %s. Does it use %s, and for what?", g.Where, f))
+		}
+	}
 }

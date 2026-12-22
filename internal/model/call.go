@@ -39,6 +39,7 @@ type Call struct {
 	Bits  value.Value      // key size, when set nearby
 	Mode  string           // block mode, when set nearby
 	Table bool             // the program carries the algorithm itself
+	Guess bool             // only a class name suggests it, so ask the vendor
 }
 
 // Code is everything the Java and .NET readers learn from one file.

@@ -104,6 +104,7 @@ func init() {
 	add("block-cipher", fnEnc, Unsafe, 56, "Its 56-bit key can be tried in full in about a day.", toAES, "DES")
 	add("block-cipher", fnEnc, Unsafe, 112, "NIST stopped allowing it for encryption after 2023. "+why64, toAES, "3DES")
 	add("block-cipher", fnEnc, Unsafe, 0, why64, toAES, "Blowfish", "IDEA", "CAST5", "RC5", "RC2", "Skipjack", "GOST 28147", "XTEA")
+	add("stream-cipher", fnEnc, Unsafe, 0, "The original ZIP password scheme. Known free tools break it in minutes.", "AES-256, which newer ZIP files support", "ZipCrypto")
 	add("stream-cipher", fnEnc, Unsafe, 0, "Its output is not random enough, and TLS banned it in 2015.", toAES, "RC4")
 
 	// Hashes.

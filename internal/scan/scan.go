@@ -111,6 +111,7 @@ type scanner struct {
 	resolver *model.Resolver
 	proofs   []proof
 	tls      []tlsProof
+	guesses  []model.Call
 	notes    map[model.Note]bool
 	total    int64
 	files    int
@@ -185,7 +186,10 @@ func (s *scanner) disk(p, name string, size int64) {
 		head := make([]byte, 4)
 		n, _ := io.ReadFull(f, head)
 		if isZip(head[:n]) {
-			s.archive(name, f, size, 0)
+			// The workers read from f, so it must stay open until they are done.
+			var busy sync.WaitGroup
+			s.archive(name, f, size, 0, &busy)
+			busy.Wait()
 			return
 		}
 		if !worthReading(name, head[:n], size) {
@@ -223,7 +227,7 @@ func worthReading(name string, head []byte, size int64) bool {
 }
 
 // archive reads a ZIP file, which includes JAR, WAR, EAR and NuGet packages.
-func (s *scanner) archive(name string, r io.ReaderAt, size int64, depth int) {
+func (s *scanner) archive(name string, r io.ReaderAt, size int64, depth int, busy *sync.WaitGroup) {
 	if depth >= maxDepth {
 		s.limit(name, "archives are nested too deeply to open")
 		return
@@ -269,7 +273,7 @@ func (s *scanner) archive(name string, r io.ReaderAt, size int64, depth int) {
 				s.certificates(keys.Signers(name, b), nil)
 			}
 		default:
-			s.entry(inner, f, depth)
+			s.entry(inner, f, depth, busy)
 		}
 	}
 	if len(classes) == 0 {
@@ -279,7 +283,7 @@ func (s *scanner) archive(name string, r io.ReaderAt, size int64, depth int) {
 	s.classes(name, comp, classes)
 }
 
-func (s *scanner) entry(inner string, f *zip.File, depth int) {
+func (s *scanner) entry(inner string, f *zip.File, depth int, busy *sync.WaitGroup) {
 	rc, err := f.Open()
 	if err != nil {
 		s.limit(inner, "could not be unpacked")
@@ -292,14 +296,16 @@ func (s *scanner) entry(inner string, f *zip.File, depth int) {
 	if !zipped && !worthReading(inner, head[:n], int64(f.UncompressedSize64)) {
 		return
 	}
+	busy.Add(1)
 	s.run(func() {
+		defer busy.Done()
 		b, err := unzip(f)
 		if err != nil {
 			s.limit(inner, "could not be unpacked")
 			return
 		}
 		if zipped {
-			s.archive(inner, bytes.NewReader(b), int64(len(b)), depth+1)
+			s.archive(inner, bytes.NewReader(b), int64(len(b)), depth+1, busy)
 			return
 		}
 		s.file(inner, b, depth+1)
@@ -520,7 +526,12 @@ func (s *scanner) assembly(name string, pe *pefile.File, comp *model.Component) 
 	if comp.Role != "program" {
 		level = model.Shipped
 	}
-	for _, h := range tables.Find(pe.Program()) {
+	hits := tables.Find(pe.Program())
+	bcrypt := slices.ContainsFunc(hits, func(h tables.Hit) bool { return h.Variant.Family == "bcrypt" })
+	for _, h := range hits {
+		if bcrypt && h.Variant.Family == "Blowfish" {
+			continue // bcrypt is built on the Blowfish tables
+		}
 		s.add(proof{h.Variant, model.Evidence{Level: level, File: name, Where: fmt.Sprintf("file position 0x%x", h.Offset), What: h.What}})
 	}
 	for _, im := range info.Native {
@@ -619,6 +630,7 @@ func (s *scanner) finish() {
 	for _, c := range s.code.Calls {
 		s.settle(c)
 	}
+	s.ask()
 	s.mergeAlgorithms()
 	s.mergeProtocols()
 	r := s.report

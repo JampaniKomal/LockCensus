@@ -26,6 +26,9 @@ func Read(file string, b []byte) (*model.Code, string, error) {
 	if len(c.interfaces) > 0 {
 		out.Interfaces[c.name] = c.interfaces
 	}
+	if v, ok := catalog.OwnClass(name); ok && c.super != "java/lang/Enum" && len(c.methods) > 0 {
+		out.Calls = append(out.Calls, model.Call{File: file, Where: name, Caller: name, API: "class " + name, Fixed: &v, Table: true, Guess: !ownParent[c.super]})
+	}
 	n := &numbers{hits: map[string]model.Call{}}
 	for i := range c.methods {
 		m := &c.methods[i]
@@ -40,6 +43,9 @@ func Read(file string, b []byte) (*model.Code, string, error) {
 	n.report(out)
 	return out, name, nil
 }
+
+// ownParent lists the classes that Java code extends to add an algorithm.
+var ownParent = map[string]bool{"java/security/MessageDigest": true, "java/security/MessageDigestSpi": true, "javax/crypto/CipherSpi": true, "javax/crypto/MacSpi": true, "java/security/SignatureSpi": true}
 
 // Array stores that matter to the search for tables.
 const (

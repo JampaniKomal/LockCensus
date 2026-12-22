@@ -35,7 +35,7 @@ def main(args):
                 continue
             for number, line in enumerate(archive.read(name).decode("utf-8-sig", "replace").split("\n"), 1):
                 text = line.strip()
-                if text.startswith(("//", "*", "using ")):
+                if text.startswith(("//", "*")) or re.match(r"(global )?using [^(]*;", text) and "(" not in text:
                     continue
                 for kind in KINDS:
                     for m in re.finditer(kind, text):

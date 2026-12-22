@@ -30,8 +30,12 @@ func Read(file string, pe *pefile.File) (*model.Code, Info, error) {
 	}
 	for r := 1; r <= a.rows[tTypeDef]; r++ {
 		if t, p := a.ref(tTypeDef, r, 3); p != 0 {
-			if parent := a.typeName(t, p); !strings.HasPrefix(parent, "System.") {
-				out.Super[a.typeName(tTypeDef, r)] = parent
+			name, parent := a.typeName(tTypeDef, r), a.typeName(t, p)
+			if !strings.HasPrefix(parent, "System.") {
+				out.Super[name] = parent
+			}
+			if v, ok := catalog.OwnClass(name); ok && parent != "System.Enum" {
+				out.Calls = append(out.Calls, model.Call{File: file, Where: name, Caller: name, API: "class " + name, Fixed: &v, Table: true, Guess: !ownParent[strings.TrimPrefix(parent, crypto)]})
 			}
 		}
 	}
@@ -45,6 +49,9 @@ func Read(file string, pe *pefile.File) (*model.Code, Info, error) {
 	}
 	return out, a.info(), nil
 }
+
+// ownParent lists the classes that .NET code extends to add an algorithm.
+var ownParent = map[string]bool{"HashAlgorithm": true, "KeyedHashAlgorithm": true, "HMAC": true, "SymmetricAlgorithm": true, "MD5": true, "SHA1": true, "SHA256": true, "SHA384": true, "SHA512": true, "RIPEMD160": true, "DES": true, "TripleDES": true, "RC2": true, "Rijndael": true, "Aes": true}
 
 // readable undoes the names the compiler invents. An async method Foo becomes a
 // class <Foo>d__3 with a method MoveNext; the report should say Foo.
@@ -521,7 +528,7 @@ func (w *walker) effect(c callee, self value.Value, args []value.Value) value.Va
 	case "BCrypt.Net.BCrypt":
 		return w.fixed(c, model.RoleKDF, catalog.Variant{Family: "bcrypt"})
 	}
-	if v, ok := catalog.BouncyClass(c.owner); ok && c.name == ".ctor" {
+	if v, ok := catalog.BouncyClass(c.owner); ok && (c.name == ".ctor" || strings.Contains(c.owner, ".Rfc")) {
 		return w.fixed(c, model.RoleKey, v)
 	}
 	k, ok := class(c.owner)

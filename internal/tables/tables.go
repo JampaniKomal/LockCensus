@@ -139,7 +139,9 @@ func build() *index {
 	add(fam("ARIA"), "ARIA S-box", unhex("e24e54fc944ac2cc620d466a3c4d8bd1"))
 	add(fam("Twofish"), "Twofish table", unhex("a967b3e804fda3769a928078e4ddd138"))
 	add(fam("ChaCha20"), "ChaCha20 or Salsa20 constant", []byte("expand 32-byte k"))
-	add(fam("bcrypt"), "bcrypt text", []byte("OrpheanBeholderScryDoubt"), []byte("hprOBnaeloheSredDyrctbuo"))
+	for _, text := range []string{"OrpheanBeholderScryDoubt", "OxychromaticBlowfishSwatDynamite"} {
+		add(fam("bcrypt"), "bcrypt text", []byte(text), wordSwapped(text), utf16(text))
+	}
 
 	// Elliptic curves, as bytes and as little-endian machine words.
 	for _, c := range nistCurves() {
@@ -325,4 +327,22 @@ func Instructions(code []byte) []Hit {
 		}
 	}
 	return out
+}
+
+// wordSwapped is how a text looks when code keeps it as 32-bit numbers.
+func wordSwapped(s string) []byte {
+	b := []byte(s)
+	for i := 0; i+4 <= len(b); i += 4 {
+		slices.Reverse(b[i : i+4])
+	}
+	return b
+}
+
+// utf16 is how .NET stores a text.
+func utf16(s string) []byte {
+	var b []byte
+	for i := range len(s) {
+		b = append(b, s[i], 0)
+	}
+	return b
 }
