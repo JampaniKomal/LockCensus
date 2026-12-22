@@ -49,9 +49,9 @@ Anything that cannot be decided is listed as a question for the vendor. It is ne
 |---|---|
 | 2a. Java classes, following names through helper methods and fields | DONE |
 | 2b. Windows file reader (imports, versions, signatures) | DONE |
-| 2c. .NET assemblies | NOW: written, tests next |
-| 2d. Native code: Windows crypto calls, OpenSSL and similar libraries | NEXT |
-| 2e. Built-in number tables, each one calculated from its standard and not copied | NEXT |
+| 2c. .NET assemblies | DONE |
+| 2d. Native code: Windows crypto calls, OpenSSL and similar libraries | NOW |
+| 2e. Built-in number tables, each one calculated from its standard and not copied | DONE |
 | 2f. Certificates, private keys and keystores left in the folder | NEXT |
 
 - **Done when:** each reader finds planted cryptography, stays quiet on programs that only mention names, and survives
