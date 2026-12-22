@@ -99,7 +99,8 @@ func init() {
 	// Symmetric ciphers.
 	add("block-cipher", fnEnc, OK, 0, whyFine, "", "AES", "Camellia", "ARIA", "Twofish", "Serpent", "SM4")
 	add("block-cipher", fnEnc, OK, 128, "No practical attack is known, but it is a retired regional standard.", toAES, "SEED")
-	add("ae", fnAE, OK, 256, whyFine, "", "ChaCha20-Poly1305", "XSalsa20-Poly1305")
+	add("ae", fnAE, OK, 256, whyFine, "", "ChaCha20-Poly1305", "XSalsa20-Poly1305", "AEGIS")
+	add("ae", fnAE, OK, 128, whyFine, "", "Ascon")
 	add("stream-cipher", fnEnc, OK, 256, whyFine, "", "ChaCha20", "Salsa20")
 	add("block-cipher", fnEnc, Unsafe, 56, "Its 56-bit key can be tried in full in about a day.", toAES, "DES")
 	add("block-cipher", fnEnc, Unsafe, 112, "NIST stopped allowing it for encryption after 2023. "+why64, toAES, "3DES")

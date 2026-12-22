@@ -314,3 +314,54 @@ func repeated(b []byte, n int) []byte {
 	}
 	return out
 }
+
+// desPC1 and desPC2 say which key bits DES uses, in which order (FIPS 46-3).
+var (
+	desPC1 = []byte{57, 49, 41, 33, 25, 17, 9, 1, 58, 50, 42, 34, 26, 18, 10, 2, 59, 51, 43, 35, 27, 19, 11, 3, 60, 52, 44, 36, 63, 55, 47, 39, 31, 23, 15, 7, 62, 54, 46, 38, 30, 22, 14, 6, 61, 53, 45, 37, 29, 21, 13, 5, 28, 20, 12, 4}
+	desPC2 = []byte{14, 17, 11, 24, 1, 5, 3, 28, 15, 6, 21, 10, 23, 19, 12, 4, 26, 8, 16, 7, 27, 20, 13, 2, 41, 52, 31, 37, 47, 55, 30, 40, 51, 45, 33, 48, 44, 49, 39, 56, 34, 53, 46, 42, 50, 36, 29, 32}
+)
+
+// asconStart runs the Ascon permutation of SP 800-232 once over a start value.
+// Programs keep the result as a table to save that work.
+func asconStart(iv uint64) []uint64 {
+	s := [5]uint64{iv}
+	for i := range uint64(12) {
+		s[2] ^= 0xf0 - i*0x10 + i
+		s[0] ^= s[4]
+		s[4] ^= s[3]
+		s[2] ^= s[1]
+		var t [5]uint64
+		for k := range t {
+			t[k] = ^s[k] & s[(k+1)%5]
+		}
+		for k := range s {
+			s[k] ^= t[(k+1)%5]
+		}
+		s[1] ^= s[0]
+		s[0] ^= s[4]
+		s[3] ^= s[2]
+		s[2] = ^s[2]
+		for k, turn := range [5][2]int{{19, 28}, {61, 39}, {1, 6}, {10, 17}, {7, 41}} {
+			s[k] ^= bits.RotateLeft64(s[k], -turn[0]) ^ bits.RotateLeft64(s[k], -turn[1])
+		}
+	}
+	return s[:]
+}
+
+// lowHalves returns the second 32 bits of each number.
+func lowHalves(in []uint64) []uint32 {
+	out := make([]uint32, len(in))
+	for i, v := range in {
+		out[i] = uint32(v)
+	}
+	return out
+}
+
+// widened stores each byte as a little-endian number of the given size.
+func widened(b []byte, size int) []byte {
+	out := make([]byte, len(b)*size)
+	for i, v := range b {
+		out[i*size] = v
+	}
+	return out
+}

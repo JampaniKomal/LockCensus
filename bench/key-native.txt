@@ -10,6 +10,9 @@
 # "optional" marks code that the source compiles in but the linker may drop. It counts neither way.
 # Block modes such as GCM are not listed.
 #
+# "corrected" marks two answers added after the first attempt. The scanner reported them, I had not listed them, and the
+# source shows that they are there.
+#
 # Left out: lxml. Its Windows files contain libraries that are built elsewhere, and its source package does not say how.
 
 program pycryptodome-4.8.0-cp39-abi3-win_amd64.whl
@@ -90,6 +93,7 @@ SNTRUP761 | Cargo.toml: backbone-sntrup
 Keccak | backbone-ml-kem, uses sha3
 SHA-256 | backbone-sphincs, uses sha2
 SHA-512 | backbone-sntrup, uses sha2
+AES | backbone-pqcrypto-internals 0.2.1, src/nist_seed_expander.rs | corrected
 
 program quantcrypt-1.0.1-cp313-cp313-win_amd64.whl
 FN-DSA | quantcrypt/internal/constants.py: falcon-512
@@ -97,6 +101,7 @@ ML-DSA | quantcrypt/internal/constants.py: ml-dsa-44
 ML-KEM | quantcrypt/internal/constants.py: ml-kem-512
 SLH-DSA | quantcrypt/internal/constants.py: sphincs-shake-256f-simple
 Keccak | PQClean, common/fips202.c
+ChaCha20 | PQClean, crypto_sign/falcon-512/clean/rng.c | corrected
 AES | PQClean, common/aes.c | optional
 SHA-256 | PQClean, common/sha2.c | optional
 SHA-512 | PQClean, common/sha2.c | optional

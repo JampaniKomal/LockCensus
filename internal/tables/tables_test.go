@@ -35,6 +35,8 @@ func TestCalculatedTables(t *testing.T) {
 		{"e", hex.EncodeToString(eBits(256)[:16]), "adf85458a2bb4a9aafdc5620273d3cf1"},
 		{"Blowfish P", blowfishP()[:4], []uint32{0x243f6a88, 0x85a308d3, 0x13198a2e, 0x03707344}},
 		{"DES round table", desSP()[:4], []uint32{0x01010400, 0x00000000, 0x00010000, 0x01010404}},
+		{"FN-DSA table", nttRoots(7, 12289, 1<<16, 10)[:8], []int64{4091, 7888, 11060, 11208, 6960, 4342, 6275, 9759}},
+		{"Ascon-Hash256 start", asconStart(0x0000080100cc0002)[:2], []uint64{0x9b1e5494e934d681, 0x4bc3a01e333751d2}},
 		{"ML-KEM table", kem[:8], []int64{-1044, -758, -359, -1517, 1493, 1422, 287, 202}},
 		{"ML-DSA table", dsa[1:8], []int64{25847, -2608894, -518909, 237124, -777960, -876248, 466468}},
 	}
@@ -105,6 +107,22 @@ func TestFindScatteredConstants(t *testing.T) {
 		// One constant alone is a coincidence, not an algorithm.
 		if hits := Find(append(noise(50, 3), le32(c.words[:1])...)); len(hits) != 0 {
 			t.Errorf("%s: one number was enough to match: %v", c.what, hits)
+		}
+	}
+}
+
+// The SHA-512 constants hold all SHA-256 constants, so SHA-512 code used to be
+// reported as both.
+func TestSHA512IsNotSHA256(t *testing.T) {
+	var spread []byte
+	for i, k := range sha512K() {
+		spread = append(append(spread, 0x48, 0xB8), le64([]uint64{k})...)
+		spread = append(spread, noise(3+i%4, uint64(i))...)
+	}
+	for name, b := range map[string][]byte{"table": le64(sha512K()), "in code": spread} {
+		hits := Find(b)
+		if len(hits) != 1 || hits[0].Variant.Family != "SHA-512" {
+			t.Errorf("%s: got %v, want SHA-512 only", name, hits)
 		}
 	}
 }

@@ -7,6 +7,7 @@ package tables
 import (
 	"encoding/binary"
 	"encoding/hex"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -37,6 +38,7 @@ type cluster struct {
 	need   int
 	window int
 	not    []uint32 // numbers that mean it is a different algorithm after all
+	low    []uint32 // for each word, the number right before it that makes it half of a longer one
 }
 
 type index struct {
@@ -53,21 +55,24 @@ const veto = -1
 
 const minPattern = 16
 
-// distinctive picks the first 32 bytes of a table that change often enough to be
-// a fingerprint. The order of the P-521 curve, for one, starts with a long run
-// of FF, and that matches half the programs in the world.
+// distinctive picks the first part of a table that changes often enough to be a
+// fingerprint. The order of the P-521 curve, for one, starts with a long run of
+// FF, and that matches half the programs in the world. 32 bytes are enough for
+// most tables. Small numbers stored in 8 bytes each are mostly zeros and need more.
 func distinctive(b []byte) []byte {
-	const size, need = 32, 12
-	for i := 0; i == 0 || i+size <= len(b); i++ {
-		part := b[i:min(i+size, len(b))]
-		changes := 0
-		for k := 1; k < len(part); k++ {
-			if part[k] != part[k-1] {
-				changes++
+	const need = 12
+	for size := 32; size <= 128; size *= 2 {
+		for i := 0; i == 0 || i+size <= len(b); i++ {
+			part := b[i:min(i+size, len(b))]
+			changes := 0
+			for k := 1; k < len(part); k++ {
+				if part[k] != part[k-1] {
+					changes++
+				}
 			}
-		}
-		if len(part) >= minPattern && changes >= need {
-			return part
+			if len(part) >= minPattern && changes >= need {
+				return part
+			}
 		}
 	}
 	return nil
@@ -118,10 +123,28 @@ func build() *index {
 	add(fam("Keccak"), "SHA-3 round constants", le64(keccakRC()), be64(keccakRC()))
 	add(fam("MD2"), "MD2 table", unhex("292e43c9a2d87c013d3654a1ecf00613"))
 	add(fam("Whirlpool"), "Whirlpool S-box", unhex("1823c6e887b8014f36a6d2f5796f9152"), unhex("18186018c07830d823238c2305af4626"))
-	add(fam("BLAKE2"), "BLAKE2 message order", unhex("000102030405060708090a0b0c0d0e0f 0e0a0408090f0d06010c00020b070503"))
+	order := unhex("0e0a0408090f0d06010c00020b070503") // the second row, as the first is just 0 to 15
+	add(fam("BLAKE2"), "BLAKE2 message order", order, widened(order, 4), widened(order, 8))
+	order = unhex("0206030a0700040d010b0c05090e0f08")
+	add(fam("BLAKE3"), "BLAKE3 message order", order, widened(order, 4), widened(order, 8))
+	for _, iv := range []uint64{0x0000080100cc0002, 0x0000080000cc0003} { // Ascon-Hash256 and Ascon-XOF128
+		add(fam("Ascon"), "Ascon start values", le64(asconStart(iv)), be64(asconStart(iv)))
+	}
 
 	// Older and regional ciphers.
 	add(fam("DES"), "DES S-box", desBox1)
+	for _, order := range [][]byte{desPC1, desPC2} {
+		fromZero := slices.Clone(order)
+		for i := range fromZero {
+			fromZero[i]--
+		}
+		for _, o := range [][]byte{order, fromZero} {
+			add(fam("DES"), "DES key bit order", o, widened(o, 4))
+		}
+	}
+	// Two tables that most fast versions share, starting with Eric Young's.
+	add(fam("DES"), "DES key table", le32([]uint32{0, 0x10, 0x20000000, 0x20000010, 0x10000, 0x10010, 0x20010000, 0x20010010}))
+	add(fam("DES"), "DES round table", le32([]uint32{0x00820200, 0x00020000, 0x80800000, 0x80820200, 0x00800000, 0x80020200, 0x80020000, 0x80800000}))
 	add(fam("DES"), "DES round table", le32(desSP()), be32(desSP()), le32([]uint32{0x02080800, 0x00080000, 0x02000002, 0x02080802, 0x02000000, 0x00080802, 0x00080002, 0x02000002}))
 	pi := blowfishP()
 	add(fam("Blowfish"), "Blowfish P-array", le32(pi), be32(pi))
@@ -139,8 +162,16 @@ func build() *index {
 	add(fam("ARIA"), "ARIA S-box", unhex("e24e54fc944ac2cc620d466a3c4d8bd1"))
 	add(fam("Twofish"), "Twofish table", unhex("a967b3e804fda3769a928078e4ddd138"))
 	add(fam("ChaCha20"), "ChaCha20 or Salsa20 constant", []byte("expand 32-byte k"))
+	add(fam("AEGIS"), "AEGIS constants", unhex("000101020305080d1522375990e97962"), unhex("db3d18556dc22ff12011314273b528dd"))
 	for _, text := range []string{"OrpheanBeholderScryDoubt", "OxychromaticBlowfishSwatDynamite"} {
-		add(fam("bcrypt"), "bcrypt text", []byte(text), wordSwapped(text), utf16(text))
+		// Compilers like to split the end off, so 16 bytes have to do.
+		add(fam("bcrypt"), "bcrypt text", []byte(text[:16]), wordSwapped(text[:16]), utf16(text))
+	}
+
+	// Argon2 has no numbers of its own, but it writes its name into every hash.
+	for _, text := range []string{"argon2id", "Argon2id"} {
+		key := binary.LittleEndian.Uint32([]byte(text))
+		x.patterns[key] = append(x.patterns[key], &pattern{fam("Argon2"), fmt.Sprintf("text %q", text), []byte(text)})
 	}
 
 	// Elliptic curves, as bytes and as little-endian machine words.
@@ -182,6 +213,7 @@ func build() *index {
 	plain, mont := nttRoots(17, qKEM, 1, 7), nttRoots(17, qKEM, 1<<16, 7)
 	add(fam("ML-KEM"), "ML-KEM number table", le16s(plain[1:]), le16s(mont[1:]), le16s(centred(mont, qKEM)[1:]), le16s(centred(plain, qKEM)[1:]))
 	plain, mont = nttRoots(1753, qDSA, 1, 8), nttRoots(1753, qDSA, 1<<32, 8)
+	add(fam("FN-DSA"), "FN-DSA number table", le16s(nttRoots(7, 12289, 1<<16, 10)))
 	add(fam("ML-DSA"), "ML-DSA number table", le32s(plain[1:]), le32s(mont[1:]), le32s(centred(mont, qDSA)[1:]), le32s(centred(plain, qDSA)[1:]))
 
 	// Constants that usually sit inside the code.
@@ -191,7 +223,13 @@ func build() *index {
 		{v: fam("MD4"), what: "MD4 round constants", words: []uint32{scaledRoot(2, 2), scaledRoot(3, 2)}, need: 2, window: 8 << 10, not: []uint32{scaledRoot(5, 2), scaledRoot(10, 2), scaledRoot(2, 3), scaledRoot(7, 2)}},
 		{v: fam("MD5"), what: "MD5 round constants", words: md5T(), need: 40, window: 16 << 10},
 		{v: fam("RIPEMD-160"), what: "RIPEMD-160 round constants", words: []uint32{scaledRoot(2, 3), scaledRoot(3, 3), scaledRoot(5, 3), scaledRoot(7, 3), scaledRoot(7, 2)}, need: 5, window: 16 << 10},
-		{v: fam("SHA-256"), what: "SHA-256 round constants", words: k256, need: 40, window: 16 << 10},
+		// The first halves of the SHA-512 constants are the SHA-256 constants.
+		{v: fam("SHA-256"), what: "SHA-256 round constants", words: k256, need: 40, window: 16 << 10, low: lowHalves(k512)[:64]},
+		{v: fam("SHA-512"), what: "SHA-512 round constants", words: lowHalves(k512), need: 50, window: 16 << 10},
+		{v: fam("ChaCha20"), what: "ChaCha20 or Salsa20 constant", words: []uint32{0x61707865, 0x3320646e, 0x79622d32, 0x6b206574}, need: 4, window: 1 << 10},
+		// Poly1305 clears the same bits of its key in every version. How they are spread depends on the word size.
+		{v: fam("Poly1305"), what: "Poly1305 key mask", words: []uint32{0x3ffff03, 0x3ffc0ff, 0x3f03fff}, need: 3, window: 1 << 10},
+		{v: fam("Poly1305"), what: "Poly1305 key mask", words: []uint32{0x0fffffff, 0xffc0ffff, 0xfffffc0f}, need: 3, window: 256},
 		{v: fam("SM3"), what: "SM3 start values", words: []uint32{0x7380166f, 0x4914b2b9, 0x172442d7, 0xda8a0600, 0xa96f30bc, 0x163138aa, 0xe38dee4d, 0xb0fb0e4e}, need: 8, window: 1 << 10},
 		// The text "somepseudorandomlygeneratedbytes", as numbers.
 		{v: fam("SipHash"), what: "SipHash start values", words: []uint32{0x70736575, 0x736f6d65, 0x6e646f6d, 0x646f7261, 0x6e657261, 0x6c796765, 0x79746573, 0x74656462}, need: 8, window: 1 << 10},
@@ -239,6 +277,9 @@ func Find(b []byte) []Hit {
 			}
 		}
 		for _, r := range x.words[key] {
+			if low := x.clusters[r.cluster].low; low != nil && i >= 4 && binary.LittleEndian.Uint32(b[i-4:]) == low[r.word] {
+				continue
+			}
 			loose[r.cluster] = append(loose[r.cluster], wordHit{r.word, i})
 		}
 	}

@@ -4,3 +4,4 @@
 /bench/cache/
 **/bin/
 **/obj/
+!/testdata/native/small.exe

@@ -84,6 +84,7 @@ type walker struct {
 	saved map[int]value.Frame // frames waiting at branch targets
 	calls []*model.Call       // calls found in this method, indexed by site
 	fill  map[int][]byte      // numbers stored into arrays, by kind of store
+	large bool                // an int array holds numbers that do not fit in a byte
 	*numbers
 }
 
@@ -93,6 +94,9 @@ func (w *walker) run() {
 		_ = recover()
 		for _, c := range w.calls {
 			w.out.Calls = append(w.out.Calls, *c)
+		}
+		if w.large {
+			delete(w.fill, -opIastore)
 		}
 		for _, b := range w.fill {
 			w.find(b, model.Call{File: w.file, Where: w.where, Caller: w.caller})
@@ -573,7 +577,11 @@ func (w *walker) stored(op int, v value.Value) {
 		w.fill[op] = binary.LittleEndian.AppendUint16(w.fill[op], uint16(n))
 	case opIastore:
 		w.fill[op] = binary.LittleEndian.AppendUint32(w.fill[op], uint32(n))
-		// Small tables are often kept in int arrays, one byte per number.
+		// Small tables are often kept in int arrays, one byte per number. Larger
+		// numbers mean it is something else, such as a list of Fibonacci numbers.
+		if n < -128 || n > 255 {
+			w.large = true
+		}
 		w.fill[-op] = append(w.fill[-op], byte(n))
 	case opLastore:
 		w.fill[op] = binary.LittleEndian.AppendUint64(w.fill[op], uint64(n))

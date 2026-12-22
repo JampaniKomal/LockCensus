@@ -570,6 +570,23 @@ func (s *scanner) native(name string, pe *pefile.File, comp *model.Component) {
 	if comp.Role != "program" {
 		built, used = model.Shipped, model.Shipped
 	}
+	if native.Rust(pe.Data) {
+		// Every Rust hash map runs SipHash to spread its keys. That is not cryptography.
+		hits = slices.DeleteFunc(hits, func(h tables.Hit) bool { return h.Variant.Family == "SipHash" })
+		crates := native.Crates(pe.Data)
+		bcrypt := slices.ContainsFunc(crates, func(c native.Crate) bool { return c.Name == "bcrypt" || c.Name == "bcrypt-pbkdf" })
+		for _, c := range crates {
+			if bcrypt && c.Name == "blowfish" {
+				continue // bcrypt is built on it
+			}
+			for _, v := range c.Algorithms {
+				s.add(proof{v, model.Evidence{Level: built, File: name, Where: "Rust library " + c.Name + " " + c.Version, What: "source path left in the program"}})
+			}
+		}
+	}
+	if slices.ContainsFunc(hits, func(h tables.Hit) bool { return h.Variant.Family == "bcrypt" }) && lib == "" {
+		hits = slices.DeleteFunc(hits, func(h tables.Hit) bool { return h.Variant.Family == "Blowfish" }) // bcrypt is built on these tables
+	}
 	r := native.Read(pe)
 	for _, f := range r.Found {
 		s.add(proof{f.Variant, model.Evidence{Level: used, File: name, Where: f.Where, What: f.API, Weak: f.Weak}})
