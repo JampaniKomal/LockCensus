@@ -1,0 +1,31 @@
+# Answer key for the final blind test, .NET part. The rules are those of key-dotnet.txt.
+# The scanner was frozen at commit c553eda before these programs were chosen, and this key was committed before the run.
+
+program stripe.net:53.3.0
+SHA-256 | EventUtility.cs:264
+HmacSHA256 | EventUtility.cs:420
+
+program jwt:13.0.0
+HmacSHA256 | HMACSHA256Algorithm.cs:17
+HmacSHA384 | HMACSHA384Algorithm.cs:17
+HmacSHA512 | HMACSHA512Algorithm.cs:17
+SHA-256 | ES256Algorithm.cs:47
+SHA-384 | ES384Algorithm.cs:47
+SHA-512 | ES512Algorithm.cs:47
+RSA | RSAlgorithm.cs
+ECDSA | ECDSAAlgorithm.cs:64
+
+program fluentftp:55.1.0
+MD5 | FtpHash.cs:106
+SHA-1 | FtpHash.cs:82
+SHA-256 | FtpHash.cs:90
+SHA-512 | FtpHash.cs:98
+
+program hangfire.core:1.8.25
+none
+
+program mqttnet:5.2.0.1603
+none
+
+program humanizer.core:3.0.10
+none

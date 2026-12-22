@@ -13,6 +13,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"path"
@@ -36,13 +37,14 @@ type answer struct {
 
 type program struct {
 	id      string
-	set     string // java, dotnet or native
+	set     string // the name of its answer key
+	kind    string // java, dotnet or native
 	answers []answer
 }
 
 func main() {
 	verbose := flag.Bool("v", false, "list every miss and false alarm")
-	set := flag.String("set", "", "only this set: java, dotnet or native")
+	set := flag.String("set", "", "only this answer key, such as java or java-fresh")
 	if len(os.Args) < 2 {
 		fmt.Println("usage: bench fetch | score")
 		os.Exit(2)
@@ -74,6 +76,7 @@ func load(only string) ([]program, error) {
 	var out []program
 	for _, name := range files {
 		set := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(name), "key-"), ".txt")
+		kind, _, _ := strings.Cut(set, "-")
 		if only != "" && set != only {
 			continue
 		}
@@ -87,7 +90,7 @@ func load(only string) ([]program, error) {
 			switch {
 			case line == "" || line[0] == '#' || line == "none":
 			case strings.HasPrefix(line, "program "):
-				out = append(out, program{id: strings.TrimPrefix(line, "program "), set: set})
+				out = append(out, program{id: strings.TrimPrefix(line, "program "), set: set, kind: kind})
 			default:
 				part := strings.Split(line, " | ")
 				a := answer{name: part[0], own: len(part) > 2 && part[2] == "own", optional: len(part) > 2 && part[2] == "optional"}
@@ -105,7 +108,7 @@ func load(only string) ([]program, error) {
 // url says where a program comes from. Only public package registries are used.
 func (p program) url() string {
 	part := strings.Split(p.id, ":")
-	switch p.set {
+	switch p.kind {
 	case "java":
 		g, a, v := part[0], part[1], part[2]
 		return fmt.Sprintf("https://repo1.maven.org/maven2/%s/%s/%s/%s-%s.jar", strings.ReplaceAll(g, ".", "/"), a, v, a, v)
@@ -117,7 +120,7 @@ func (p program) url() string {
 }
 
 func (p program) file() string {
-	return filepath.Join("bench", "cache", p.set, path.Base(p.url()))
+	return filepath.Join("bench", "cache", p.kind, path.Base(p.url()))
 }
 
 const sums = "bench/sha256.txt"
@@ -178,7 +181,7 @@ func get(client *http.Client, p program) (string, error) {
 		return hex.EncodeToString(s[:]), nil
 	}
 	from := p.url()
-	if p.set == "native" {
+	if p.kind == "native" {
 		var err error
 		if from, err = wheel(client, p.id); err != nil {
 			return "", err
@@ -234,12 +237,12 @@ type mark struct {
 
 // key reduces a finding to what the answer keys list: the algorithm with its
 // hash or its purpose. Key sizes, modes and curves are left out.
-func key(set string, v catalog.Variant) string {
+func key(kind string, v catalog.Variant) string {
 	v.Bits, v.Mode, v.Curve, v.Set = 0, "", "", ""
-	if set != "java" && (v.Family == "RSA" || v.Family == "DSA" || v.Family == "ECDSA") {
+	if kind != "java" && (v.Family == "RSA" || v.Family == "DSA" || v.Family == "ECDSA") {
 		v.Hash, v.Use = "", ""
 	}
-	if set == "native" {
+	if kind == "native" {
 		if same, ok := sameNumbers[v.Family]; ok {
 			v.Family = same
 		}
@@ -261,7 +264,7 @@ func examine(p program) (mark, error) {
 	}
 	got := map[string]model.Algorithm{}
 	for _, a := range r.Algorithms {
-		if k := key(p.set, a.Variant); got[k].Name == "" {
+		if k := key(p.kind, a.Variant); got[k].Name == "" {
 			got[k] = a
 		}
 	}
@@ -269,7 +272,7 @@ func examine(p program) (mark, error) {
 	for _, a := range p.answers {
 		k := a.name
 		if v, ok := catalog.Parse(a.name); ok {
-			k = key(p.set, v)
+			k = key(p.kind, v)
 		}
 		want[k] = true
 		if a.optional {
@@ -336,7 +339,7 @@ func score(w io.Writer, programs []program, verbose bool) error {
 			}
 		}
 	}
-	for _, set := range []string{"java", "dotnet", "native"} {
+	for _, set := range slices.Sorted(maps.Keys(totals)) {
 		t := totals[set]
 		if t == nil {
 			continue

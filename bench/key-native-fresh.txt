@@ -1,0 +1,21 @@
+# Answer key for the final blind test, native part. The rules are those of key-native.txt.
+# The scanner was frozen at commit c553eda before these programs were chosen, and this key was committed before the run.
+
+program uuid_utils-1.3.0-cp310-abi3-win_amd64.whl
+MD5 | Cargo.lock: md-5, for version 3 identifiers
+SHA-1 | Cargo.lock: sha1_smol, for version 5 identifiers
+ChaCha20 | Cargo.lock: chacha20, the random generator of rand
+
+program scrypt-0.9.4-cp313-cp313-win_amd64.whl
+scrypt | lib/crypto/crypto_scrypt.c
+SHA-256 | libcperciva/alg/sha256.c
+AES | libcperciva/crypto/crypto_aes.c
+
+program safetensors-0.8.0-cp310-abi3-win_amd64.whl
+none
+
+program msgpack-1.2.4-cp313-cp313-win_amd64.whl
+none
+
+program rpds_py-2026.9.1-cp313-cp313-win_amd64.whl
+none

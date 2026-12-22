@@ -1,0 +1,49 @@
+# Answer key for the final blind test, Java part. The rules are those of key-java.txt.
+# The scanner was frozen at commit c553eda before these programs were chosen, and this key was committed before the run.
+
+program io.minio:minio:8.5.17
+MD5 | Digest.java:44
+SHA-256 | Digest.java:51
+HmacSHA256 | Signer.java:400
+
+program org.apache.commons:commons-compress:1.27.1
+AES | AES256Options.java:40
+SHA-256 | AES256SHA256Decoder.java:190
+
+program net.lingala.zip4j:zip4j:2.11.5
+HmacSHA1 | InternalZipConstants.java:36
+AES | AESEngine.java:189 | own
+PBKDF2 | PBKDF2Engine.java | own
+ZipCrypto | ZipCryptoEngine.java | own
+
+program com.auth0:java-jwt:4.5.0
+HmacSHA256 | Algorithm.java:139
+HmacSHA384 | Algorithm.java:163
+HmacSHA512 | Algorithm.java:187
+SHA256withRSA | Algorithm.java:30
+SHA384withRSA | Algorithm.java:66
+SHA512withRSA | Algorithm.java:102
+SHA256withECDSA | Algorithm.java:211
+SHA384withECDSA | Algorithm.java:247
+SHA512withECDSA | Algorithm.java:283
+
+program org.mariadb.jdbc:mariadb-java-client:3.5.2
+RSA/ECB/OAEPWithSHA-1AndMGF1Padding | CachingSha2PasswordPlugin.java:152
+RSA | CachingSha2PasswordPlugin.java:121
+Ed25519 | ParsecPasswordPlugin.java:84
+SHA-1 | NativePasswordPlugin.java:47
+SHA-256 | CachingSha2PasswordPlugin.java:61
+SHA-512 | Ed25519PasswordPlugin.java:45
+PBKDF2WithHmacSHA512 | ParsecPasswordPlugin.java:101
+
+# okhttp hashes through its sister library okio. The rules count that with okio, but the calls do name the algorithm.
+program com.squareup.okhttp3:okhttp:4.12.0
+SHA-1 | CertificatePinner.kt:351, through okio | optional
+SHA-256 | CertificatePinner.kt:355, through okio | optional
+MD5 | Cache.kt:704, through okio | optional
+
+program com.zaxxer:HikariCP:6.2.1
+none
+
+program joda-time:joda-time:2.13.0
+none
