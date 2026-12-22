@@ -8,6 +8,7 @@ import (
 	"bufio"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -30,6 +31,7 @@ import (
 type answer struct {
 	name, source string
 	own          bool // the program implements it itself
+	optional     bool // the source cannot settle it, so it counts neither way
 }
 
 type program struct {
@@ -88,7 +90,7 @@ func load(only string) ([]program, error) {
 				out = append(out, program{id: strings.TrimPrefix(line, "program "), set: set})
 			default:
 				part := strings.Split(line, " | ")
-				a := answer{name: part[0], own: len(part) > 2 && part[2] == "own"}
+				a := answer{name: part[0], own: len(part) > 2 && part[2] == "own", optional: len(part) > 2 && part[2] == "optional"}
 				if len(part) > 1 {
 					a.source = part[1]
 				}
@@ -111,7 +113,7 @@ func (p program) url() string {
 		n, v := strings.ToLower(part[0]), part[1]
 		return fmt.Sprintf("https://api.nuget.org/v3-flatcontainer/%s/%s/%s.%s.nupkg", n, v, n, v)
 	}
-	return part[len(part)-1]
+	return p.id // PyPI hashes its download addresses, so fetch asks the index for them
 }
 
 func (p program) file() string {
@@ -175,7 +177,14 @@ func get(client *http.Client, p program) (string, error) {
 		s := sha256.Sum256(b)
 		return hex.EncodeToString(s[:]), nil
 	}
-	r, err := client.Get(p.url())
+	from := p.url()
+	if p.set == "native" {
+		var err error
+		if from, err = wheel(client, p.id); err != nil {
+			return "", err
+		}
+	}
+	r, err := client.Get(from)
 	if err != nil {
 		return "", err
 	}
@@ -194,6 +203,28 @@ func get(client *http.Client, p program) (string, error) {
 	return hex.EncodeToString(s[:]), os.WriteFile(p.file(), b, 0o644)
 }
 
+// wheel asks PyPI where a file is.
+func wheel(client *http.Client, file string) (string, error) {
+	part := strings.Split(file, "-")
+	r, err := client.Get("https://pypi.org/pypi/" + part[0] + "/" + part[1] + "/json")
+	if err != nil {
+		return "", err
+	}
+	defer r.Body.Close()
+	var d struct {
+		URLs []struct{ Filename, URL string } `json:"urls"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&d); err != nil {
+		return "", err
+	}
+	for _, u := range d.URLs {
+		if u.Filename == file {
+			return u.URL, nil
+		}
+	}
+	return "", errors.New("not on PyPI any more")
+}
+
 // mark is the result for one program.
 type mark struct {
 	program
@@ -208,7 +239,18 @@ func key(set string, v catalog.Variant) string {
 	if set != "java" && (v.Family == "RSA" || v.Family == "DSA" || v.Family == "ECDSA") {
 		v.Hash, v.Use = "", ""
 	}
+	if set == "native" {
+		if same, ok := sameNumbers[v.Family]; ok {
+			v.Family = same
+		}
+	}
 	return v.Name()
+}
+
+// sameNumbers joins algorithms that share all their fixed numbers. See key-native.txt.
+var sameNumbers = map[string]string{
+	"SHA-224": "SHA-256", "SHA-384": "SHA-512", "SHA-512/256": "SHA-512", "X25519": "Curve25519", "Ed25519": "Curve25519", "EdDSA": "Curve25519", "BLAKE2b": "BLAKE2", "BLAKE2s": "BLAKE2",
+	"SHA3-224": "Keccak", "SHA3-256": "Keccak", "SHA3-384": "Keccak", "SHA3-512": "Keccak", "SHAKE128": "Keccak", "SHAKE256": "Keccak", "ECDSA": "EC", "ECDH": "EC",
 }
 
 func examine(p program) (mark, error) {
@@ -230,6 +272,9 @@ func examine(p program) (mark, error) {
 			k = key(p.set, v)
 		}
 		want[k] = true
+		if a.optional {
+			continue
+		}
 		if _, ok := got[k]; ok {
 			m.found = append(m.found, a)
 		} else {
@@ -242,6 +287,7 @@ func examine(p program) (mark, error) {
 		}
 	}
 	slices.SortFunc(m.extra, func(a, b model.Algorithm) int { return strings.Compare(a.Name, b.Name) })
+	m.answers = slices.DeleteFunc(slices.Clone(m.answers), func(a answer) bool { return a.optional })
 	return m, nil
 }
 
@@ -267,7 +313,7 @@ func score(w io.Writer, programs []program, verbose bool) error {
 	totals := map[string]*total{}
 	for _, m := range marks {
 		name := path.Base(m.url())
-		name = strings.TrimSuffix(strings.TrimSuffix(name, ".jar"), ".nupkg")
+		name = strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(name, ".jar"), ".nupkg"), ".whl")
 		fmt.Fprintf(w, "| %s | %d | %d | %d | %d |\n", name, len(m.answers), len(m.found), len(m.missed), len(m.extra))
 		t := totals[m.set]
 		if t == nil {

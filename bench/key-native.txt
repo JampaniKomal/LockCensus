@@ -1,0 +1,129 @@
+# Answer key: what each native package (C, C++ or Rust, compiled for Windows) carries, read from its published source.
+#
+# Format:  program <PyPI wheel file name>
+#          <algorithm name> | <source> | <flag>
+#
+# These programs bring their own algorithms, so the question differs from the Java and .NET sets: which algorithms are
+# inside the compiled files? Some algorithms share all their fixed numbers and cannot be told apart by them:
+#  - SHA-224 counts as SHA-256, and SHA-384 as SHA-512.
+#  - X25519 and Ed25519 count as Curve25519. BLAKE2b and BLAKE2s count as BLAKE2. All SHA-3 functions count as Keccak.
+# "optional" marks code that the source compiles in but the linker may drop. It counts neither way.
+# Block modes such as GCM are not listed.
+#
+# Left out: lxml. Its Windows files contain libraries that are built elsewhere, and its source package does not say how.
+
+program pycryptodome-4.8.0-cp39-abi3-win_amd64.whl
+AES | src/AES.c
+RC2 | src/ARC2.c
+RC4 | src/ARC4.c
+Blowfish | src/blowfish.c
+CAST5 | src/CAST.c
+DES | src/DES.c
+3DES | src/DES3.c
+Salsa20 | src/Salsa20.c
+ChaCha20 | src/chacha20.c
+AEGIS | src/aegis.c
+Ascon | src/ascon_aead.c
+MD2 | src/MD2.c
+MD4 | src/MD4.c
+MD5 | src/MD5.c
+RIPEMD-160 | src/RIPEMD160.c
+SHA-1 | src/SHA1.c
+SHA-256 | src/SHA256.c
+SHA-512 | src/SHA512.c
+Keccak | src/keccak.c
+KangarooTwelve | src/k12.c
+BLAKE2 | src/blake2b.c
+Poly1305 | src/poly1305.c
+bcrypt | src/blowfish_eks.c
+scrypt | src/scrypt.c
+Argon2 | src/argon2.c
+EC | src/ec_nat.c
+Curve25519 | src/curve25519.c
+ML-KEM | src/mlkem.c
+ML-DSA | src/mldsa.c
+SLH-DSA | src/slhdsa.c
+SipHash | src/ec_common.h
+
+program argon2_cffi_bindings-26.2.0-cp315-abi3.abi3t-win_amd64.whl
+Argon2 | extras/libargon2/src/core.c
+BLAKE2 | extras/libargon2/src/blake2/blake2b.c
+
+program bcrypt-5.1.0-cp39-abi3-win_amd64.whl
+bcrypt | src/_bcrypt/Cargo.toml: bcrypt and bcrypt-pbkdf
+SHA-512 | src/_bcrypt/Cargo.lock: sha2, used by bcrypt-pbkdf
+
+program pynacl-1.6.2-cp38-abi3-win_amd64.whl
+AES | src/bindings/crypto_aead.h: aes256gcm
+AEGIS | src/bindings/crypto_aead.h: aegis256
+ChaCha20 | src/bindings/crypto_aead.h: chacha20poly1305
+Poly1305 | src/bindings/crypto_aead.h
+Salsa20 | src/bindings/crypto_secretbox.h
+Curve25519 | src/bindings/crypto_scalarmult.h
+BLAKE2 | src/bindings/crypto_generichash.h
+SHA-256 | src/bindings/crypto_hash.h
+SHA-512 | src/bindings/crypto_hash.h
+Argon2 | src/bindings/crypto_pwhash.h
+scrypt | src/bindings/crypto_pwhash.h
+SipHash | src/bindings/crypto_shorthash.h
+
+program blake3-1.0.12-cp313-cp313-win_amd64.whl
+BLAKE3 | Cargo.toml: blake3
+
+program TgCrypto-1.2.5-pp39-pypy39_pp73-win_amd64.whl
+AES | tgcrypto/aes256.c
+
+program coincurve-21.0.0-cp313-cp313-win_amd64.whl
+EC | pyproject.toml: libsecp256k1
+SHA-256 | libsecp256k1, src/hash_impl.h
+
+program siphash24-1.9-cp313-cp313-win_amd64.whl
+SipHash | siphash24.pyx.in
+
+program pqcrypto-1.0.0-cp39-abi3-win_amd64.whl
+ML-KEM | Cargo.toml: backbone-ml-kem
+ML-DSA | Cargo.toml: backbone-ml-dsa
+SLH-DSA | Cargo.toml: backbone-sphincs
+Classic McEliece | Cargo.toml: backbone-mceliece
+HQC | Cargo.toml: backbone-hqc
+SNTRUP761 | Cargo.toml: backbone-sntrup
+Keccak | backbone-ml-kem, uses sha3
+SHA-256 | backbone-sphincs, uses sha2
+SHA-512 | backbone-sntrup, uses sha2
+
+program quantcrypt-1.0.1-cp313-cp313-win_amd64.whl
+FN-DSA | quantcrypt/internal/constants.py: falcon-512
+ML-DSA | quantcrypt/internal/constants.py: ml-dsa-44
+ML-KEM | quantcrypt/internal/constants.py: ml-kem-512
+SLH-DSA | quantcrypt/internal/constants.py: sphincs-shake-256f-simple
+Keccak | PQClean, common/fips202.c
+AES | PQClean, common/aes.c | optional
+SHA-256 | PQClean, common/sha2.c | optional
+SHA-512 | PQClean, common/sha2.c | optional
+
+program orjson-3.13.0-cp313-cp313-win_amd64.whl
+none
+
+program regex-2026.12.19-cp313-cp313-win_amd64.whl
+none
+
+program lz4-4.4.5-cp313-cp313-win_amd64.whl
+none
+
+program psutil-7.2.2-cp37-abi3-win_amd64.whl
+none
+
+program markupsafe-3.0.4-cp313-cp313-win_amd64.whl
+none
+
+program mmh3-5.3.2-cp313-cp313-win_amd64.whl
+none
+
+program xxhash-4.1.0-cp313-cp313-win_amd64.whl
+none
+
+program rapidfuzz-4.0.1-cp313-cp313-win_amd64.whl
+none
+
+program zstandard-0.26.0-cp313-cp313-win_amd64.whl
+none
