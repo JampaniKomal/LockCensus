@@ -62,24 +62,26 @@ Anything that cannot be decided is listed as a question for the vendor. It is ne
 - Combine all readers, decide the level of proof, and separate libraries from the program.
 - **Done when:** one command scans a mixed folder.
 
-### Phase 4. Reports: NEXT (terminal summary DONE)
+### Phase 4. Reports: NOW (terminal summary DONE)
 - Terminal summary, CycloneDX 1.6 CBOM, CERT-In table (CSV) and a web page a non-technical reader can follow.
 - A ready list of questions for the vendor.
 - `diff`: compare two versions and show whether the vendor really removed an old algorithm.
 - **Done when:** the CBOM passes the official CycloneDX schema, and private keys never appear in any report.
 
-### Phase 5. The exam: NOW, and the most important phase
-- About 50 real released programs. The right answers come from their published source code, and are written down **before**
+### Phase 5. The exam: DONE, and the most important phase
+- 91 real released programs: 72 to learn from and 19 for the final blind test. The right answers come from their published source code, and are written down **before**
   the scanner runs.
 - Includes programs with no cryptography, to catch false alarms.
-- **Done when:** the README shows what was found, missed and wrong, with the reasons, even if the numbers are not pretty.
+- **Done when:** a page shows what was found, missed and wrong, with the reasons, even if the numbers are not pretty.
+- **Result:** 39 of 45 found (87%) on programs it had never seen, with 2 false alarms. See [bench/README.md](../bench/README.md).
 
 ### Phase 6. Release: LATER
 - README, how-it-works guide, limits, automatic tests on GitHub, and a downloadable program.
 - **Done when:** a stranger can scan a folder in two minutes.
 
 ### After version 1: LATER
-- Linux programs, installer files (MSI), Go programs, and tracing which library calls the program really reaches.
+- Linux programs, installer files (MSI) and Go programs.
+- Tracing which code the program really reaches. Both false alarms in the final test come from helpers that nothing calls.
 
 ## Rules
 

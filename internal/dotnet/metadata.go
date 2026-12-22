@@ -633,7 +633,8 @@ func (a *assembly) info() Info {
 }
 
 // textType lists the types that can carry a name. Generic parameters and object
-// are among them because of helpers such as T NotNull<T>(T value).
+// are among them because of helpers such as T NotNull<T>(T value), and value types
+// because of HashAlgorithmName.
 func textType(et byte) bool {
-	return et == etString || et == etSZArray || et == etVar || et == etMVar || et == etObject
+	return et == etString || et == etSZArray || et == etVar || et == etMVar || et == etObject || et == etValueType
 }

@@ -578,6 +578,13 @@ func (w *walker) classCall(c callee, k kind, self value.Value, args []value.Valu
 			if v.Family == "RSA" {
 				v.Use = "signature"
 			}
+			// The hash often comes from a property that a subclass fills in.
+			for i, a := range args {
+				if hash == "" && c.sig.types[i] == etValueType && len(a.Calls)+len(a.Fields)+len(a.Params) > 0 {
+					_, call := w.site(c, model.RoleDigest)
+					call.Arg = a
+				}
+			}
 			return w.fixed(c, model.RoleSignature, v)
 		}
 	case strings.Contains(c.name, "Encrypt") || strings.Contains(c.name, "Decrypt"):
