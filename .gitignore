@@ -1,0 +1,6 @@
+/dist/
+/lockcensus
+*.exe
+/bench/cache/
+**/bin/
+**/obj/

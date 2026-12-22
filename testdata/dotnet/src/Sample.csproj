@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <AssemblyName>Sample</AssemblyName>
+    <Version>1.2.3</Version>
+    <Nullable>disable</Nullable>
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+    <Optimize>true</Optimize>
+    <NoWarn>SYSLIB0021;SYSLIB0022;SYSLIB0041;SYSLIB0045;SYSLIB0014;SYSLIB0039;CA5350;CA5351</NoWarn>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.class binary
+*.dll binary
+*.jar binary
