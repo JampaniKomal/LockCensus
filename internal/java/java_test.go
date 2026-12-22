@@ -1,11 +1,14 @@
 package java
 
 import (
+	"bytes"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/JampaniKomal/LockCensus/internal/model"
 )
@@ -127,4 +130,24 @@ func FuzzRead(f *testing.F) {
 		f.Add(b)
 	}
 	f.Fuzz(func(t *testing.T, b []byte) { _, _, _ = Read("fuzz", b) })
+}
+
+// Damaged files must neither stop the scan nor slow it down.
+func TestDamagedFilesFinishQuickly(t *testing.T) {
+	b, err := os.ReadFile("../../testdata/java/classes/demo/Indirect.class")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := rand.New(rand.NewPCG(1, 2))
+	for n := range 2000 {
+		c := bytes.Clone(b)
+		for range 1 + r.IntN(4) {
+			c[r.IntN(len(c))] = byte(r.IntN(256))
+		}
+		start := time.Now()
+		_, _, _ = Read("damaged", c)
+		if d := time.Since(start); d > 2*time.Second {
+			t.Fatalf("input %d took %v", n, d)
+		}
+	}
 }

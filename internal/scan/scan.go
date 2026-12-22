@@ -115,6 +115,7 @@ type scanner struct {
 	notes    map[model.Note]bool
 	total    int64
 	files    int
+	unread   unread
 }
 
 // proof is one algorithm with one piece of evidence, before merging.
@@ -160,6 +161,7 @@ func (s *scanner) admit(name string, size int64) bool {
 	s.total += size
 	over := s.files > maxEntries || s.total > maxTotal
 	s.report.Files = s.files
+	s.countScript(name)
 	s.mu.Unlock()
 	if size > maxFile {
 		s.limit(name, "larger than 1 GB, so it was skipped")
@@ -190,6 +192,10 @@ func (s *scanner) disk(p, name string, size int64) {
 			var busy sync.WaitGroup
 			s.archive(name, f, size, 0, &busy)
 			busy.Wait()
+			return
+		}
+		if closed(name, head[:n]) {
+			s.countClosed(name)
 			return
 		}
 		if !worthReading(name, head[:n], size) {
@@ -293,6 +299,10 @@ func (s *scanner) entry(inner string, f *zip.File, depth int, busy *sync.WaitGro
 	n, _ := io.ReadFull(rc, head)
 	rc.Close()
 	zipped := isZip(head[:n])
+	if !zipped && closed(inner, head[:n]) {
+		s.countClosed(inner)
+		return
+	}
 	if !zipped && !worthReading(inner, head[:n], int64(f.UncompressedSize64)) {
 		return
 	}
@@ -372,6 +382,7 @@ func (s *scanner) classes(name string, comp model.Component, files []*zip.File) 
 			damaged++
 			continue
 		}
+		s.certificates(keys.Scan(name+"!/"+f.Name, b))
 		all.Add(code)
 		if catalog.CryptoLibrary(class) {
 			library++
@@ -429,6 +440,7 @@ func (s *scanner) file(name string, b []byte, depth int) {
 			s.limit(name, "damaged Java class")
 			return
 		}
+		s.certificates(keys.Scan(name, b))
 		role := "program"
 		if catalog.CryptoLibrary(class) {
 			role = "crypto library"
@@ -466,6 +478,12 @@ func (s *scanner) program(name string, b []byte, depth int) {
 	if packer := pe.Packed(); packer != "" {
 		s.limit(name, "packed with "+packer+", which hides its real code. Ask the vendor for an unpacked copy")
 	}
+	if tool := pe.Installer(); tool != "" {
+		s.limit(name, "a setup program made with "+tool+". The software inside it was not read. Install it, then scan that folder")
+	}
+	if r := attached(b); r != nil {
+		s.archive(name+"!/(attached archive)", r, r.Size(), depth+1, new(sync.WaitGroup))
+	}
 	if entries := dotnet.Bundle(b); entries != nil && depth < maxDepth {
 		for _, e := range entries {
 			inner := name + "!/" + e.Path
@@ -487,9 +505,7 @@ func (s *scanner) program(name string, b []byte, depth int) {
 		s.native(name, pe, &comp)
 	}
 	s.component(comp)
-	if c, k := keys.Scan(name, b); len(c)+len(k) > 0 {
-		s.certificates(c, k)
-	}
+	s.certificates(keys.Scan(name, b))
 }
 
 var runtimeProduct = regexp.MustCompile(`(?i)OpenJDK|Java\(TM\) Platform|Java Platform SE|Microsoft® \.NET|Microsoft® Visual (Studio|C\+\+)|Microsoft \.NET`)
@@ -648,6 +664,12 @@ func (s *scanner) finish() {
 		s.settle(c)
 	}
 	s.ask()
+	s.reportUnread()
+	for _, k := range s.report.Keys {
+		if k.Kind == "private key" {
+			s.question(k.File, "It contains a private key that is not protected. Everyone who has this software has the key too. What does it protect?")
+		}
+	}
 	s.mergeAlgorithms()
 	s.mergeProtocols()
 	r := s.report

@@ -280,7 +280,7 @@ func (f *File) Version() map[string]string {
 		b = b[:1<<16]
 	}
 	out := map[string]string{}
-	for _, key := range []string{"ProductName", "ProductVersion", "FileVersion", "CompanyName", "FileDescription", "OriginalFilename"} {
+	for _, key := range []string{"ProductName", "ProductVersion", "FileVersion", "CompanyName", "FileDescription", "InternalName", "OriginalFilename"} {
 		i := find16(b, key)
 		if i < 6 {
 			continue
@@ -356,6 +356,37 @@ func (f *File) Program() []byte {
 	b := bytes.Clone(f.Data)
 	clear(b[d.RVA : d.RVA+d.Size])
 	return b
+}
+
+// end is where the last section stops. Anything after it was added later.
+func (f *File) end() int {
+	n := 0
+	for _, s := range f.Sections {
+		n = max(n, int(s.Off)+int(s.Raw))
+	}
+	return n
+}
+
+// Installer names the tool that made a setup program, or returns "". The real
+// files are compressed inside it.
+func (f *File) Installer() string {
+	for _, s := range f.Sections {
+		if s.Name == ".wixburn" {
+			return "WiX"
+		}
+	}
+	rest := f.Data[min(f.end(), len(f.Data)):]
+	switch {
+	case bytes.Contains(rest[:min(len(rest), 1<<20)], []byte("NullsoftInst")):
+		return "NSIS"
+	case bytes.Contains(f.Data, []byte("Inno Setup Setup Data (")):
+		return "Inno Setup"
+	case bytes.HasPrefix(rest, []byte("7z\xbc\xaf\x27\x1c")), bytes.HasPrefix(rest, []byte(";!@Install@!UTF-8!")):
+		return "7-Zip"
+	case strings.EqualFold(f.Version()["InternalName"], "Wextract"):
+		return "IExpress"
+	}
+	return ""
 }
 
 // Packed names the packer or protector that hides the file's real code, if a

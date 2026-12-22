@@ -1,11 +1,14 @@
 package dotnet
 
 import (
+	"bytes"
 	"fmt"
+	"math/rand/v2"
 	"os"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/JampaniKomal/LockCensus/internal/model"
 	"github.com/JampaniKomal/LockCensus/internal/pefile"
@@ -138,4 +141,26 @@ func FuzzRead(f *testing.F) {
 			_, _, _ = Read("fuzz", pe)
 		}
 	})
+}
+
+// Damaged files must neither stop the scan nor slow it down.
+func TestDamagedFilesFinishQuickly(t *testing.T) {
+	b, err := os.ReadFile(sample)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := rand.New(rand.NewPCG(1, 2))
+	for n := range 2000 {
+		c := bytes.Clone(b)
+		for range 1 + r.IntN(4) {
+			c[r.IntN(len(c))] = byte(r.IntN(256))
+		}
+		start := time.Now()
+		if pe, err := pefile.Open(c); err == nil {
+			_, _, _ = Read("damaged", pe)
+		}
+		if d := time.Since(start); d > 2*time.Second {
+			t.Fatalf("input %d took %v", n, d)
+		}
+	}
 }

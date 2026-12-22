@@ -3,8 +3,13 @@ package scan
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
 	"encoding/binary"
 	"encoding/hex"
+	"encoding/pem"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -180,5 +185,65 @@ func TestLockedArchiveIsReported(t *testing.T) {
 	r := scan(t, p)
 	if len(r.Limits) != 1 || !strings.Contains(r.Limits[0].Text, "password") {
 		t.Errorf("limits: %v", r.Limits)
+	}
+}
+
+func notes(list []model.Note) string {
+	var s []string
+	for _, n := range list {
+		s = append(s, n.File+": "+n.Text)
+	}
+	return strings.Join(s, "\n")
+}
+
+// What cannot be read must be said, or the report looks more complete than it is.
+func TestUnreadFilesAreReported(t *testing.T) {
+	r := scan(t, pack(t, "app.zip", map[string][]byte{"a/app.js": []byte("let a = 1"), "b.js": []byte("let b = 2"), "tool.py": []byte("import os"), "setup.msi": []byte("\xd0\xcf\x11\xe0 rest"), "data.bin": []byte("7z\xbc\xaf\x27\x1c rest")}))
+	got := notes(r.Limits)
+	for _, want := range []string{"3 script files (JavaScript and Python)", "app.zip!/setup.msi: an archive or installer", "app.zip!/data.bin: an archive or installer"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q is not in:\n%s", want, got)
+		}
+	}
+}
+
+func TestSetupProgramIsReported(t *testing.T) {
+	r := scan(t, small(t, []byte("\xef\xbe\xad\xdeNullsoftInst and compressed files")))
+	if got := notes(r.Limits); !strings.Contains(got, "made with NSIS") {
+		t.Errorf("limits: %q", got)
+	}
+	if got := notes(scan(t, small(t, nil)).Limits); got != "" {
+		t.Errorf("a normal program has limits: %q", got)
+	}
+}
+
+// Launchers for Java programs carry the JAR at their end.
+func TestArchiveAttachedToAProgramIsRead(t *testing.T) {
+	jar := zipped(t, map[string][]byte{"demo/Direct.class": read(t, "java/classes/demo/Direct.class")})
+	r := scan(t, small(t, jar))
+	found := false
+	for _, a := range r.Algorithms {
+		for _, e := range a.Evidence {
+			found = found || strings.Contains(e.File, "(attached archive)")
+		}
+	}
+	if !found {
+		t.Errorf("nothing from the attached JAR in %v", names(r))
+	}
+}
+
+func TestPrivateKeyInAProgramRaisesAQuestion(t *testing.T) {
+	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, err := x509.MarshalPKCS8PrivateKey(k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := bytes.TrimSpace(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}))
+	r := scan(t, small(t, append(text, 0)))
+	if len(r.Keys) != 1 || !strings.Contains(notes(r.Questions), "private key that is not protected") {
+		t.Errorf("keys %+v, questions %q", r.Keys, notes(r.Questions))
 	}
 }

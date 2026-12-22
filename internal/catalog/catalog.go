@@ -229,7 +229,7 @@ func (v Variant) Verdict() (Verdict, string, string) {
 			return Unsafe, "It signs a " + v.Hash + " hash, and those can be forged today.", f.MoveTo
 		}
 	case v.Family == "AES" && v.Mode == "ecb":
-		return Unsafe, "The cipher is sound, but ECB mode encrypts equal blocks to equal output, so patterns show through.", toAES
+		return Check, "ECB mode encrypts equal blocks to equal output. That is unsafe for data, and fine as a building block inside another method, as in QUIC.", toAES
 	case v.Hash == "SHA-1" && f.Verdict == OK:
 		return OK, "Still sound in this role, but NIST retires SHA-1 everywhere by the end of 2030.", "the same method with SHA-256"
 	case v.Hash == "MD5" && f.Verdict == OK:

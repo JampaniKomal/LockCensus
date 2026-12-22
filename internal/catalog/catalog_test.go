@@ -66,7 +66,7 @@ func TestVerdict(t *testing.T) {
 		{Variant{Family: "RSA", Hash: "SHA-1"}, Unsafe},
 		{Variant{Family: "ECDSA", Hash: "SHA-256"}, Replace},
 		{Variant{Family: "AES", Mode: "gcm"}, OK},
-		{Variant{Family: "AES", Mode: "ecb"}, Unsafe},
+		{Variant{Family: "AES", Mode: "ecb"}, Check},
 		{Variant{Family: "HMAC", Hash: "SHA-1"}, OK},
 		{Variant{Family: "HMAC", Hash: "MD5"}, Unsafe},
 		{Variant{Family: "MD5"}, Unsafe},

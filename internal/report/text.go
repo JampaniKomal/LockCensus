@@ -62,6 +62,10 @@ func Text(w io.Writer, r *model.Report) {
 				p("  %-44s %s", fmt.Sprintf("trust store with %d certificates", c.Count), c.File)
 				continue
 			}
+			if c.Signs() {
+				p("  %-44s %s", "signed by "+c.Owner()+", "+c.Key.Name(), c.File)
+				continue
+			}
 			p("  %-44s %s", "certificate, "+c.Key.Name()+", until "+c.NotAfter.Format("2 Jan 2006"), c.File)
 		}
 	}

@@ -3,7 +3,6 @@
 package keys
 
 import (
-	"bytes"
 	"crypto/dsa" //nolint:staticcheck // old certificates still hold DSA keys
 	"crypto/ecdsa"
 	"crypto/ed25519"
@@ -35,6 +34,21 @@ type Certificate struct {
 	Count       int             `json:"count,omitempty"` // for a trust store: how many are inside
 }
 
+const signer = "signs this file"
+
+// Signs says whether the certificate is the publisher's signature on a program.
+func (c Certificate) Signs() bool { return c.Purpose == signer }
+
+// Owner is the short name of whom the certificate belongs to.
+func (c Certificate) Owner() string {
+	for part := range strings.SplitSeq(strings.ReplaceAll(c.Subject, `\,`, "\x00"), ",") {
+		if name, ok := strings.CutPrefix(part, "CN="); ok {
+			return strings.ReplaceAll(name, "\x00", ",")
+		}
+	}
+	return c.Subject
+}
+
 // Key describes a private key or a keystore. It holds no secret.
 type Key struct {
 	File      string          `json:"file"`
@@ -51,18 +65,7 @@ const trustStore = 15
 // Scan looks for certificates and keys in one file.
 func Scan(file string, b []byte) (certs []Certificate, keys []Key) {
 	add := func(c *x509.Certificate) { certs = append(certs, describe(file, c)) }
-	rest := b
-	for {
-		i := bytes.Index(rest, []byte("-----BEGIN "))
-		if i < 0 {
-			break
-		}
-		block, after := pem.Decode(rest[i:])
-		if block == nil {
-			rest = rest[i+11:]
-			continue
-		}
-		rest = after
+	for block := range blocks(b) {
 		switch {
 		case strings.HasSuffix(block.Type, "CERTIFICATE"):
 			if c, err := x509.ParseCertificate(block.Bytes); err == nil {
@@ -186,7 +189,7 @@ func Signers(file string, pkcs7 []byte) []Certificate {
 	for _, c := range PKCS7(pkcs7) {
 		if !c.IsCA {
 			d := describe(file, c)
-			d.Purpose = "signs this file"
+			d.Purpose = signer
 			return []Certificate{d}
 		}
 	}

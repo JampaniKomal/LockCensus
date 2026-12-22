@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Encryption inside {{.Target}}</title>
+<style>
+:root { --paper: #fbfaf7; --ink: #1d2126; --soft: #5b636d; --line: #dcd8cf; --panel: #ffffff; --bad: #a3261d; --risk: #8a5a00; --fine: #23633f; --link: #1f4e79; }
+@media (prefers-color-scheme: dark) { :root { --paper: #15181c; --ink: #e8e6e1; --soft: #a2a9b2; --line: #333940; --panel: #1c2026; --bad: #ff8f84; --risk: #f0bd62; --fine: #86d3a4; --link: #9cc7ee; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.55 "Segoe UI", system-ui, sans-serif; }
+main { max-width: 60rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 .4rem; overflow-wrap: anywhere; text-wrap: balance; }
+h2 { font-size: 1.25rem; margin: 3rem 0 .35rem; }
+p { margin: .35rem 0; max-width: 42rem; }
+.soft { color: var(--soft); }
+.answer { font-size: 1.15rem; margin: 1.5rem 0 0; padding: 1.1rem 1.25rem; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; max-width: none; }
+.scroll { overflow-x: auto; margin-top: .9rem; }
+table { border-collapse: collapse; width: 100%; min-width: 40rem; }
+th { text-align: left; font-weight: 600; font-size: .85rem; color: var(--soft); padding: 0 1rem .4rem 0; border-bottom: 1px solid var(--line); }
+td { vertical-align: top; padding: .7rem 1rem .7rem 0; border-bottom: 1px solid var(--line); }
+td:first-child { width: 13rem; font-weight: 600; overflow-wrap: anywhere; }
+td:nth-child(2) { width: 10rem; }
+.unsafe-today { color: var(--bad); font-weight: 600; }
+.quantum-vulnerable, .depends { color: var(--risk); font-weight: 600; }
+.ok, .quantum-safe { color: var(--fine); }
+details { margin-top: .35rem; font-size: .9rem; }
+summary { cursor: pointer; color: var(--link); }
+summary:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+code { font: .85rem/1.45 Consolas, "Cascadia Mono", monospace; overflow-wrap: anywhere; }
+ul, ol { padding-left: 1.2rem; max-width: 46rem; }
+li { margin: .45rem 0; overflow-wrap: anywhere; }
+dt { font-weight: 600; margin-top: .8rem; }
+dd { margin: .1rem 0 0; max-width: 42rem; }
+@media (max-width: 42rem) { table { min-width: 0; } thead { display: none; } tr { display: block; padding: .8rem 0; border-bottom: 1px solid var(--line); } td, td:first-child, td:nth-child(2) { display: block; width: auto; padding: 0 0 .15rem; border: 0; } }
+@media print { main { padding: 0; max-width: none; } details { display: none; } h2 { break-after: avoid; } tr { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Encryption inside {{.Target}}</h1>
+<p class="soft">Checked on {{.Time.Format "2 January 2006"}} by reading {{count .Files "file"}}, {{.Programs}} of them with program code. Nothing was run.</p>
+
+<p class="answer">
+{{- if not (or .Algorithms .Protocols) -}}
+No encryption was found. That is not proof that there is none{{if .Limits}}: {{count (len .Limits) "part"}} could not be read, see below{{end}}.
+{{- else if .First -}}
+The program uses {{if .Unsafe}}<span class="unsafe-today">{{count .Unsafe "method"}} that {{if eq .Unsafe 1}}is{{else}}are{{end}} unsafe today</span>{{end}}{{if and .Unsafe .Break}} and {{end}}{{if .Break}}<span class="quantum-vulnerable">{{count .Break "method"}} that a quantum computer could break</span>{{end}}.
+{{- else if .Used -}}
+<span class="ok">Nothing the program was seen using needs to be replaced.</span>
+{{- else -}}
+Encryption is present, but nothing shows that the program itself uses it.
+{{- end -}}
+</p>
+
+{{if .First}}
+<h2>What to replace first</h2>
+<div class="scroll"><table>
+<thead><tr><th>Method</th><th>Problem</th><th>Replace it with</th></tr></thead>
+<tbody>{{range .First}}<tr><td>{{.Name}}</td><td class="{{.Verdict}}">{{verdict .Verdict}}</td><td>{{.MoveTo}}<br><span class="soft">{{.Why}}</span></td></tr>{{end}}</tbody>
+</table></div>
+{{end}}
+
+{{if .Questions}}
+<h2>Ask the vendor</h2>
+<p class="soft">The files alone cannot answer these.</p>
+<ol>{{range .Questions}}<li>{{.Text}} <span class="soft">({{base .File}})</span></li>{{end}}</ol>
+{{end}}
+
+{{range .Groups}}
+<h2>{{.Title}}</h2>
+<p class="soft">{{.Meaning}}</p>
+<div class="scroll"><table>
+<thead><tr><th>Method</th><th>Result</th><th>Why, and where it was found</th></tr></thead>
+<tbody>{{range .Rows}}<tr><td>{{.Name}}</td><td class="{{.Verdict}}">{{verdict .Verdict}}</td><td>{{.Why}}
+<details><summary>{{count (len .Evidence) "place"}}</summary><ul>{{range first 25 .Evidence}}<li><code>{{.File}}</code>{{if .Where}}<br><code>{{.Where}}</code>{{end}}<br><span class="soft">{{.What}}</span></li>{{end}}{{if gt (len .Evidence) 25}}<li>and {{less (len .Evidence) 25}} more</li>{{end}}</ul></details></td></tr>{{end}}</tbody>
+</table></div>
+{{end}}
+
+{{if or .Certificates .Keys}}
+<h2>Certificates and keys in the files</h2>
+<ul>
+{{range .Keys}}<li><strong>{{.Kind}}</strong>{{if .Known}}, {{.Algorithm.Name}}{{end}}: <code>{{.File}}</code>{{if .Note}}<br><span class="soft">{{.Note}}</span>{{end}}</li>{{end}}
+{{range .Certificates}}<li>{{if .Count}}Trust store with {{.Count}} certificates: <code>{{.File}}</code>{{else if .Signs}}Signed by {{.Owner}}, {{.Key.Name}}: <code>{{.File}}</code>{{else}}Certificate for {{.Owner}}, {{.Key.Name}}, valid until {{.NotAfter.Format "2 January 2006"}}: <code>{{.File}}</code>{{end}}</li>{{end}}
+</ul>
+{{end}}
+
+{{if .Limits}}
+<h2>What could not be read</h2>
+<p class="soft">Encryption in these parts would not show up above.</p>
+<ul>{{range .Limits}}<li><code>{{.File}}</code>: {{.Text}}</li>{{end}}</ul>
+{{end}}
+
+<h2>What the words mean</h2>
+<dl>
+<dt>Unsafe today</dt><dd>It can be broken with ordinary computers, or experts have retired it.</dd>
+<dt>Breakable by a quantum computer</dt><dd>It is fine today. A large quantum computer would break it, and data recorded now could be read then.</dd>
+<dt>Depends on its settings</dt><dd>It can be used well or badly. Ask the vendor how it is set up.</dd>
+<dt>OK</dt><dd>No practical attack is known, and a quantum computer does not change that.</dd>
+<dt>Quantum safe</dt><dd>It was designed to survive a quantum computer.</dd>
+</dl>
+<p class="soft">Made by {{.Tool}} {{.Version}}. It reads compiled files, so it can miss things. In its last blind test it found 39 of 45 known methods and was wrong twice.</p>
+</main>
+</body>
+</html>
