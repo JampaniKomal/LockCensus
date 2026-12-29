@@ -1,9 +1,13 @@
 # LockCensus
 
+[![test](https://github.com/JampaniKomal/LockCensus/actions/workflows/test.yml/badge.svg)](https://github.com/JampaniKomal/LockCensus/actions/workflows/test.yml)
+
 **What encryption is inside the software you bought, and what must change before quantum computers arrive?**
 
 Point LockCensus at a vendor's program folder. It reads the compiled files and lists the encryption inside. You do not need
 the source code. It never runs the software and never goes online.
+
+**[See a finished report](https://jampanikomal.github.io/LockCensus/)** or **[download the program](https://github.com/JampaniKomal/LockCensus/releases/latest)**
 
 ![The report as a web page: two methods are unsafe today, four could be broken by a quantum computer, each with its replacement](docs/page.png)
 
@@ -25,11 +29,12 @@ lets the buyer check it.
 
 ## Use it
 
-You need [Go](https://go.dev/dl/) 1.27 or newer to build it:
+1. [Download](https://github.com/JampaniKomal/LockCensus/releases/latest) the file for your computer. On Windows that is almost always `lockcensus-windows-amd64.exe`.
+2. Rename it to `lockcensus` (`lockcensus.exe` on Windows). On Linux and Mac, also run `chmod +x lockcensus`.
+3. Open a terminal in that folder and run one of the commands below. PowerShell, Linux and Mac need `./` in front of the name.
 
-```
-go build ./cmd/lockcensus
-```
+The program is not signed, so Windows or macOS may warn you. `SHA256SUMS` lets you check the download. You can also build it
+yourself with [Go](https://go.dev/dl/) 1.27 or newer: `go build ./cmd/lockcensus`.
 
 ```
 lockcensus scan "C:\Program Files\Vendor App"                               a summary on the screen
@@ -39,7 +44,8 @@ lockcensus scan "C:\Program Files\Vendor App" -format csv -o cbom.csv       the 
 lockcensus diff old-version new-version                                     did the vendor really remove it?
 ```
 
-A finished example is in [docs/sample-report.html](docs/sample-report.html). Download it and open it in a browser.
+The [finished report](https://jampanikomal.github.io/LockCensus/) scans a folder of public open-source programs, not a real
+vendor's product. Being on the list does not mean there is a bug: MD5 as a simple checksum is listed too. A person decides.
 
 ## How to read the result
 
@@ -78,5 +84,7 @@ That is a small sample. The method, every attempt including the bad first ones, 
 
 - [How it works](docs/how-it-works.md)
 - [The plan, and what is next](docs/PLAN.md)
+- [Found a mistake? Want to help?](CONTRIBUTING.md)
+- [Report a security problem](SECURITY.md)
 
 MIT licence.

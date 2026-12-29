@@ -3,7 +3,7 @@
 **In one line:** point it at a vendor's software folder, and it lists the encryption inside, says what is really used,
 and says what must change before quantum computers arrive.
 
-Last updated: 22 Dec 2026. Status words: DONE, NOW, NEXT, LATER.
+Last updated: 29 Dec 2026. Status words: DONE, NOW, NEXT, LATER.
 
 ## The problem
 
@@ -76,9 +76,9 @@ Anything that cannot be decided is listed as a question for the vendor. It is ne
 - **Done when:** a page shows what was found, missed and wrong, with the reasons, even if the numbers are not pretty.
 - **Result:** 39 of 45 found (87%) on programs it had never seen, with 2 false alarms. See [bench/README.md](../bench/README.md).
 
-### Phase 6. Release: NOW
+### Phase 6. Release: DONE
 - README, how-it-works guide, limits and automatic tests on GitHub: DONE.
-- A downloadable program: the build is ready and runs when a version is tagged. Waiting for the decision to publish.
+- A downloadable program for Windows, Linux and Mac, built on GitHub when a version is tagged: DONE.
 - **Done when:** a stranger can scan a folder in two minutes.
 
 ### After version 1: LATER
