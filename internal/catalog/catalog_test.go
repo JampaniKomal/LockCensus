@@ -34,7 +34,7 @@ func TestParse(t *testing.T) {
 		"PBEWithMD5AndDES":                      "PBE with MD5 and DES",
 		"PBEWITHSHA256AND256BITAES-CBC-BC":      "PBE with SHA-256 and AES",
 		"PBEWithHmacSHA256AndAES_256":           "PBKDF2-HMAC-SHA-256",
-		"RSA/ECB/OAEPWithSHA-256AndMGF1Padding": "RSA encryption",
+		"RSA/ECB/OAEPWithSHA-256AndMGF1Padding": "RSA-OAEP encryption",
 		"RSA/ECB/PKCS1Padding":                  "RSA encryption",
 		"ECDH_P256":                             "ECDH-P-256",
 		"ML-KEM-768":                            "ML-KEM-768",

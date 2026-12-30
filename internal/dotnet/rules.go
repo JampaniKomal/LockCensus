@@ -33,7 +33,7 @@ var classes = map[string]kind{
 	"RSA":          {catalog.Variant{Family: "RSA"}, model.RoleKeyPair}, "DSA": {catalog.Variant{Family: "DSA"}, model.RoleKeyPair}, "ECDsa": {catalog.Variant{Family: "ECDSA"}, model.RoleKeyPair},
 	"ECDiffieHellman":            {catalog.Variant{Family: "ECDH"}, model.RoleAgreement},
 	"RSAPKCS1SignatureFormatter": {catalog.Variant{Family: "RSA", Use: "signature"}, model.RoleSignature}, "RSAPKCS1SignatureDeformatter": {catalog.Variant{Family: "RSA", Use: "signature"}, model.RoleSignature},
-	"RSAOAEPKeyExchangeFormatter": {catalog.Variant{Family: "RSA", Use: "encryption"}, model.RoleCipher}, "RSAOAEPKeyExchangeDeformatter": {catalog.Variant{Family: "RSA", Use: "encryption"}, model.RoleCipher},
+	"RSAOAEPKeyExchangeFormatter": {catalog.Variant{Family: "RSA", Use: "encryption", Mode: "oaep"}, model.RoleCipher}, "RSAOAEPKeyExchangeDeformatter": {catalog.Variant{Family: "RSA", Use: "encryption", Mode: "oaep"}, model.RoleCipher},
 	"RSAPKCS1KeyExchangeFormatter": {catalog.Variant{Family: "RSA", Use: "encryption"}, model.RoleCipher}, "RSAPKCS1KeyExchangeDeformatter": {catalog.Variant{Family: "RSA", Use: "encryption"}, model.RoleCipher},
 	"Rfc2898DeriveBytes": {catalog.Variant{Family: "PBKDF2"}, model.RoleKDF}, "PasswordDeriveBytes": {catalog.Variant{Family: "PBKDF1"}, model.RoleKDF}, "HKDF": {catalog.Variant{Family: "HKDF"}, model.RoleKDF},
 	"MLKem": {catalog.Variant{Family: "ML-KEM"}, model.RoleAgreement}, "MLDsa": {catalog.Variant{Family: "ML-DSA"}, model.RoleSignature}, "SlhDsa": {catalog.Variant{Family: "SLH-DSA"}, model.RoleSignature},

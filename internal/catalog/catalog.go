@@ -161,8 +161,8 @@ func (v Variant) Name() string {
 		return "PBE" + withParts(v.Hash, v.Cipher)
 	case "RSA", "DSA", "ECDSA", "SM2":
 		base := v.Family
-		if v.Family == "RSA" && v.Mode == "pss" {
-			base = "RSA-PSS"
+		if v.Family == "RSA" && (v.Mode == "pss" || v.Mode == "oaep") {
+			base = "RSA-" + mode
 		}
 		if v.Bits > 0 {
 			base = fmt.Sprintf("%s-%d", base, v.Bits)

@@ -103,7 +103,10 @@ func refine(v catalog.Variant, c model.Call) catalog.Variant {
 	switch c.Role {
 	case model.RoleCipher:
 		if v.Family == "RSA" {
-			v.Use, v.Mode = "encryption", ""
+			v.Use = "encryption"
+			if v.Mode != "oaep" { // block cipher modes mean nothing here
+				v.Mode = ""
+			}
 		}
 		// Java uses ECB when the name does not mention a mode.
 		if c.API == "Cipher.getInstance" && v.Mode == "" && len(c.Arg.Joins) == 0 {

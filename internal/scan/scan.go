@@ -60,8 +60,9 @@ func Scan(target, version string) (*model.Report, error) {
 		if real, err := filepath.EvalSymlinks(root); err == nil {
 			root = real
 		}
-		err = filepath.WalkDir(target, func(p string, d fs.DirEntry, err error) error {
-			rel, _ := filepath.Rel(target, p)
+		// The folder itself may be a link, and WalkDir does not enter those.
+		err = filepath.WalkDir(root+string(filepath.Separator), func(p string, d fs.DirEntry, err error) error {
+			rel, _ := filepath.Rel(root, p)
 			rel = filepath.ToSlash(rel)
 			if err != nil {
 				s.limit(rel, "could not be opened: "+plain(err))
@@ -72,6 +73,10 @@ func Scan(target, version string) (*model.Report, error) {
 			}
 			if d.Type()&fs.ModeSymlink != 0 {
 				s.link(root, p, rel)
+				return nil
+			}
+			if d.Type()&fs.ModeIrregular != 0 { // Windows has links to folders that Go does not call links
+				s.limit(rel, "a link or another special file, so it was not followed. Scan the place it leads to as well")
 				return nil
 			}
 			if !d.Type().IsRegular() { // folders, and devices or pipes

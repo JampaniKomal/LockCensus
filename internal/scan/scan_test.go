@@ -12,7 +12,9 @@ import (
 	"encoding/pem"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -354,5 +356,51 @@ func TestWeakCipherSuiteIsUnsafe(t *testing.T) {
 	s.mergeProtocols()
 	if p := s.report.Protocols[0]; p.Verdict == catalog.Unsafe {
 		t.Errorf("a good suite is unsafe: %q", p.Why)
+	}
+}
+
+// linkFolder makes a link to a folder. Windows needs no special rights for a
+// junction, and Go does not call one a link.
+func linkFolder(t *testing.T, to, link string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		if out, err := exec.Command("cmd", "/c", "mklink", "/J", link, to).CombinedOutput(); err != nil {
+			t.Skipf("this system cannot make links: %v %s", err, out)
+		}
+	} else if err := os.Symlink(to, link); err != nil {
+		t.Skip("this system cannot make links:", err)
+	}
+}
+
+// A folder given as a link was reported as empty, with no word about it.
+func TestFolderGivenAsALink(t *testing.T) {
+	outside, dir := t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(outside, "a.dll"), read(t, "dotnet/Sample.dll"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	linkFolder(t, outside, filepath.Join(dir, "app"))
+	r := scan(t, filepath.Join(dir, "app"))
+	if r.Programs != 1 || len(r.Algorithms) == 0 || r.Target != "app" || r.Components[0].File != "a.dll" {
+		t.Errorf("%d programs in %q, %+v", r.Programs, r.Target, r.Components)
+	}
+	// The same link inside a scanned folder is not followed, but it is listed.
+	r = scan(t, dir)
+	if got := notes(r.Limits); r.Programs != 0 || !strings.Contains(got, "app: a link") {
+		t.Errorf("%d programs, limits: %q", r.Programs, got)
+	}
+}
+
+// The padding of RSA encryption has to survive until the report. Block cipher
+// modes found nearby say nothing about RSA.
+func TestRSAPaddingIsKept(t *testing.T) {
+	for in, want := range map[string]string{"RSA/ECB/OAEPWithSHA-256AndMGF1Padding": "RSA-OAEP encryption 1.2.840.113549.1.1.7", "RSA/ECB/PKCS1Padding": "RSA encryption 1.2.840.113549.1.1.1"} {
+		v, ok := catalog.Parse(in)
+		if !ok {
+			t.Fatalf("Parse(%q) failed", in)
+		}
+		v = refine(v, model.Call{Role: model.RoleCipher, Mode: "cbc"})
+		if got := v.Name() + " " + v.OID(); got != want {
+			t.Errorf("%s = %q, want %q", in, got, want)
+		}
 	}
 }
