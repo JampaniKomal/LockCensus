@@ -56,6 +56,10 @@ func Scan(target, version string) (*model.Report, error) {
 	if !info.IsDir() {
 		s.disk(target, filepath.Base(target), info.Size())
 	} else {
+		root := absolute(target)
+		if real, err := filepath.EvalSymlinks(root); err == nil {
+			root = real
+		}
 		err = filepath.WalkDir(target, func(p string, d fs.DirEntry, err error) error {
 			rel, _ := filepath.Rel(target, p)
 			rel = filepath.ToSlash(rel)
@@ -66,7 +70,11 @@ func Scan(target, version string) (*model.Report, error) {
 				}
 				return nil
 			}
-			if !d.Type().IsRegular() { // folders, and links that may lead outside
+			if d.Type()&fs.ModeSymlink != 0 {
+				s.link(root, p, rel)
+				return nil
+			}
+			if !d.Type().IsRegular() { // folders, and devices or pipes
 				return nil
 			}
 			info, err := d.Info()
@@ -84,6 +92,21 @@ func Scan(target, version string) (*model.Report, error) {
 	}
 	s.finish()
 	return s.report, nil
+}
+
+// link is never followed, because it may lead outside the folder. A link to
+// another place in the folder is read there. Any other link is reported, so
+// the report does not look more complete than it is.
+func (s *scanner) link(root, p, rel string) {
+	real, err := filepath.EvalSymlinks(p)
+	if err != nil {
+		s.limit(rel, "a link that leads nowhere")
+		return
+	}
+	if inside, err := filepath.Rel(root, real); err == nil && inside != ".." && !strings.HasPrefix(inside, ".."+string(filepath.Separator)) {
+		return
+	}
+	s.limit(rel, "a link to a place outside the folder, so it was not followed. Scan that place too")
 }
 
 func absolute(p string) string {
@@ -198,6 +221,10 @@ func (s *scanner) disk(p, name string, size int64) {
 			s.countClosed(name)
 			return
 		}
+		if note := notRead(name, head[:n]); note != "" {
+			s.limit(name, note) // no need to load it, which can be a gigabyte
+			return
+		}
 		if !worthReading(name, head[:n], size) {
 			return
 		}
@@ -210,6 +237,18 @@ func (s *scanner) disk(p, name string, size int64) {
 	})
 }
 
+// notRead says why a file is listed but not read, from its first bytes and
+// its name. It is empty for files that are read.
+func notRead(name string, head []byte) string {
+	switch {
+	case len(head) >= 4 && string(head[:4]) == "\x7fELF":
+		return "a Linux program. This version reads Windows, .NET and Java files only"
+	case strings.EqualFold(path.Ext(name), ".asar"):
+		return "an Electron app. Its JavaScript code is not read"
+	}
+	return ""
+}
+
 func isZip(b []byte) bool { return len(b) >= 4 && string(b[:4]) == "PK\x03\x04" }
 
 var textFiles = regexp.MustCompile(`(?i)\.(pem|crt|cer|der|key|p7b|p7c|pfx|p12|jks|keystore|truststore|jceks|bks|snk|pub|conf|cfg|config|ini|properties|xml|json|ya?ml|txt|env|sh|bat|cmd|ps1|sql|js|py)$`)
@@ -220,13 +259,10 @@ func worthReading(name string, head []byte, size int64) bool {
 		return false
 	}
 	switch binary.BigEndian.Uint32(head) {
-	case 0xCAFEBABE, 0xFEEDFEED, 0xCECECECE, 0x7F454C46:
+	case 0xCAFEBABE, 0xFEEDFEED, 0xCECECECE:
 		return true
 	}
 	if head[0] == 'M' && head[1] == 'Z' {
-		return true
-	}
-	if strings.EqualFold(path.Ext(name), ".asar") {
 		return true
 	}
 	return size <= maxText && (textFiles.MatchString(name) || path.Base(name) == "cacerts" || string(head) == "----")
@@ -313,6 +349,10 @@ func (s *scanner) entry(inner string, f *zip.File, depth int, busy *sync.WaitGro
 	zipped := isZip(head[:n])
 	if !zipped && closed(inner, head[:n]) {
 		s.countClosed(inner)
+		return
+	}
+	if note := notRead(inner, head[:n]); !zipped && note != "" {
+		s.limit(inner, note)
 		return
 	}
 	if !zipped && !worthReading(inner, head[:n], int64(f.UncompressedSize64)) {
@@ -462,10 +502,8 @@ func (s *scanner) file(name string, b []byte, depth int) {
 		s.report.Components = append(s.report.Components, model.Component{File: name, Kind: "Java class", Name: class, Role: role})
 		s.code.Add(code)
 		s.mu.Unlock()
-	case len(b) > 4 && string(b[:4]) == "\x7fELF":
-		s.limit(name, "a Linux program. This version reads Windows, .NET and Java files only")
-	case strings.EqualFold(path.Ext(name), ".asar"):
-		s.limit(name, "an Electron app. Its JavaScript code is not read")
+	case notRead(name, b) != "":
+		s.limit(name, notRead(name, b))
 	default:
 		s.certificates(keys.Scan(name, b))
 	}

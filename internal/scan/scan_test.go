@@ -283,3 +283,53 @@ func TestPrivateKeyInAProgramRaisesAQuestion(t *testing.T) {
 		t.Errorf("keys %+v, questions %q", r.Keys, notes(r.Questions))
 	}
 }
+
+// Linux programs and Electron apps are listed, not read. They are listed
+// without loading them, because they can be very large.
+func TestUnreadProgramsAreListed(t *testing.T) {
+	dir := t.TempDir()
+	elf := append([]byte("\x7fELF"), make([]byte, 1<<20)...)
+	for name, b := range map[string][]byte{"tool": elf, "resources/app.asar": []byte("{}"), "bundle.zip": zipped(t, map[string][]byte{"lib/tool.so": elf})} {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := notes(scan(t, dir).Limits)
+	for _, want := range []string{"tool: a Linux program", "resources/app.asar: an Electron app", "bundle.zip!/lib/tool.so: a Linux program"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q is not in:\n%s", want, got)
+		}
+	}
+}
+
+// Links are not followed. One that leads outside the folder, or nowhere,
+// must still be listed, or the report looks more complete than it is.
+func TestLinksOutsideAreListed(t *testing.T) {
+	outside, dir := t.TempDir(), t.TempDir()
+	target := filepath.Join(outside, "crypto.dll")
+	if err := os.WriteFile(target, read(t, "dotnet/Sample.dll"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	inside := filepath.Join(dir, "real.txt")
+	if err := os.WriteFile(inside, []byte("text"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for link, to := range map[string]string{"crypto.dll": target, "gone.dll": filepath.Join(outside, "missing.dll"), "same.txt": inside} {
+		if err := os.Symlink(to, filepath.Join(dir, link)); err != nil {
+			t.Skip("this system cannot make links:", err)
+		}
+	}
+	got := notes(scan(t, dir).Limits)
+	for _, want := range []string{"crypto.dll: a link to a place outside the folder", "gone.dll: a link that leads nowhere"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q is not in:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "same.txt") {
+		t.Errorf("a link inside the folder is listed:\n%s", got)
+	}
+}
