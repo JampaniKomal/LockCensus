@@ -21,7 +21,7 @@ var bouncy = map[string]Variant{
 	"keccakdigest": {Family: "Keccak"}, "ripemd160digest": {Family: "RIPEMD-160"}, "whirlpooldigest": {Family: "Whirlpool"}, "tigerdigest": {Family: "Tiger"},
 	"sm3digest": {Family: "SM3"}, "blake2bdigest": {Family: "BLAKE2b"}, "blake2sdigest": {Family: "BLAKE2s"}, "blake3digest": {Family: "BLAKE3"}, "shakedigest": {Family: "SHAKE256"},
 
-	"rsadigestsigner": {Family: "RSA", Use: "signature"}, "psssigner": {Family: "RSA", Use: "signature"}, "genericsigner": {Family: "RSA", Use: "signature"},
+	"rsadigestsigner": {Family: "RSA", Use: "signature"}, "psssigner": {Family: "RSA", Use: "signature", Mode: "pss"}, "genericsigner": {Family: "RSA", Use: "signature"},
 	"ecdsasigner": {Family: "ECDSA"}, "dsasigner": {Family: "DSA"}, "ed25519signer": {Family: "Ed25519"}, "ed448signer": {Family: "Ed448"}, "sm2signer": {Family: "SM2"},
 	"ecdhbasicagreement": {Family: "ECDH"}, "ecdhcbasicagreement": {Family: "ECDH"}, "dhbasicagreement": {Family: "DH"}, "dhagreement": {Family: "DH"},
 	"x25519agreement": {Family: "X25519"}, "x448agreement": {Family: "X448"}, "ecmqvbasicagreement": {Family: "ECMQV"},

@@ -109,7 +109,8 @@ func init() {
 	add("stream-cipher", fnEnc, Unsafe, 0, "Its output is not random enough, and TLS banned it in 2015.", toAES, "RC4")
 
 	// Hashes.
-	add("hash", fnHash, Unsafe, 0, "Two different files with the same hash can be made in seconds.", toSHA2, "MD2", "MD4", "MD5")
+	add("hash", fnHash, Unsafe, 0, "Two different files with the same hash can be made in seconds.", toSHA2, "MD4", "MD5")
+	add("hash", fnHash, Unsafe, 0, "Declared unsafe and retired in 2011 (RFC 6149). Collisions are far easier to find than its design promised.", toSHA2, "MD2")
 	add("hash", fnHash, Unsafe, 0, "Two different files with the same hash have been made in practice. NIST retires it by the end of 2030.", toSHA2, "SHA-1")
 	add("hash", fnHash, OK, 0, whyFine, "", "SHA-224", "SHA-256", "SHA-384", "SHA-512", "SHA-512/256", "SHA-512/224",
 		"SHA3-224", "SHA3-256", "SHA3-384", "SHA3-512", "Keccak", "BLAKE2", "BLAKE2b", "BLAKE2s", "BLAKE3", "SM3", "Whirlpool")
@@ -160,6 +161,9 @@ func (v Variant) Name() string {
 		return "PBE" + withParts(v.Hash, v.Cipher)
 	case "RSA", "DSA", "ECDSA", "SM2":
 		base := v.Family
+		if v.Family == "RSA" && v.Mode == "pss" {
+			base = "RSA-PSS"
+		}
 		if v.Bits > 0 {
 			base = fmt.Sprintf("%s-%d", base, v.Bits)
 		}
@@ -224,6 +228,8 @@ func (v Variant) Verdict() (Verdict, string, string) {
 	switch {
 	case (v.Family == "RSA" || v.Family == "DSA" || v.Family == "DH") && v.Bits > 0 && v.Bits < 2048:
 		return Unsafe, fmt.Sprintf("A %d-bit key is too short today, even without a quantum computer.", v.Bits), f.MoveTo
+	case ecFamily(v.Family) && curveBits(v.Curve) > 0 && curveBits(v.Curve) < 224:
+		return Unsafe, fmt.Sprintf("The %s curve gives only about %d-bit strength, below the 112 bits NIST allows today.", v.Curve, curveBits(v.Curve)/2), f.MoveTo
 	case f.Primitive == "signature" || v.Family == "RSA":
 		if v.Hash == "MD5" || v.Hash == "SHA-1" || v.Hash == "MD2" || v.Hash == "MD4" {
 			return Unsafe, "It signs a " + v.Hash + " hash, and those can be forged today.", f.MoveTo
@@ -309,6 +315,15 @@ func (v Variant) QuantumLevel() (level int, ok bool) {
 		return 4, true
 	}
 	return 0, false
+}
+
+// ecFamily reports whether the family takes its strength from an elliptic curve.
+func ecFamily(family string) bool {
+	switch family {
+	case "ECDSA", "ECDH", "EC", "ECMQV", "ECIES":
+		return true
+	}
+	return false
 }
 
 func curveBits(c string) int {

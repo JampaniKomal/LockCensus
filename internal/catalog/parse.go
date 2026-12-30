@@ -51,8 +51,8 @@ func Parse(name string) (Variant, bool) {
 
 // fixed lists names that need no further parsing.
 var fixed = map[string]Variant{
-	"RSA": {Family: "RSA"}, "RSASSA-PSS": {Family: "RSA", Use: "signature"}, "RSA_SIGN": {Family: "RSA", Use: "signature"},
-	"RSA-PSS": {Family: "RSA", Use: "signature"}, "RSA-OAEP": {Family: "RSA", Use: "encryption"},
+	"RSA": {Family: "RSA"}, "RSASSA-PSS": {Family: "RSA", Use: "signature", Mode: "pss"}, "RSA_SIGN": {Family: "RSA", Use: "signature"},
+	"RSA-PSS": {Family: "RSA", Use: "signature", Mode: "pss"}, "RSA-OAEP": {Family: "RSA", Use: "encryption", Mode: "oaep"},
 	"DSA": {Family: "DSA"}, "ECDSA": {Family: "ECDSA"}, "SM2": {Family: "SM2"},
 	"EC": {Family: "EC"}, "ECDH": {Family: "ECDH"}, "ECDHC": {Family: "ECDH"}, "ECCDH": {Family: "ECDH"}, "ECMQV": {Family: "ECMQV"},
 	"DH": {Family: "DH"}, "DIFFIEHELLMAN": {Family: "DH"}, "DIFFIE-HELLMAN": {Family: "DH"}, "ELGAMAL": {Family: "ElGamal"},
@@ -73,7 +73,7 @@ var fixed = map[string]Variant{
 	"ECDSA_P256": {Family: "ECDSA", Curve: "P-256"}, "ECDSA_P384": {Family: "ECDSA", Curve: "P-384"}, "ECDSA_P521": {Family: "ECDSA", Curve: "P-521"},
 	// JWT names, RFC 7518.
 	"RS256": {Family: "RSA", Hash: "SHA-256"}, "RS384": {Family: "RSA", Hash: "SHA-384"}, "RS512": {Family: "RSA", Hash: "SHA-512"},
-	"PS256": {Family: "RSA", Hash: "SHA-256"}, "PS384": {Family: "RSA", Hash: "SHA-384"}, "PS512": {Family: "RSA", Hash: "SHA-512"},
+	"PS256": {Family: "RSA", Hash: "SHA-256", Mode: "pss"}, "PS384": {Family: "RSA", Hash: "SHA-384", Mode: "pss"}, "PS512": {Family: "RSA", Hash: "SHA-512", Mode: "pss"},
 	"ES256": {Family: "ECDSA", Curve: "P-256", Hash: "SHA-256"}, "ES384": {Family: "ECDSA", Curve: "P-384", Hash: "SHA-384"}, "ES512": {Family: "ECDSA", Curve: "P-521", Hash: "SHA-512"},
 	"HS256": {Family: "HMAC", Hash: "SHA-256"}, "HS384": {Family: "HMAC", Hash: "SHA-384"}, "HS512": {Family: "HMAC", Hash: "SHA-512"},
 }
@@ -158,6 +158,9 @@ func parseSignature(s string) (Variant, bool) {
 	switch {
 	case strings.HasPrefix(alg, "RSA"):
 		v.Family = "RSA"
+		if strings.Contains(alg, "PSS") || strings.Contains(alg, "MGF1") { // SHA256withRSA/PSS, SHA256withRSAandMGF1
+			v.Mode = "pss"
+		}
 	case strings.HasPrefix(alg, "ECDSA"), alg == "PLAIN-ECDSA", alg == "CVC-ECDSA", alg == "ECDDSA":
 		v.Family = "ECDSA"
 	case strings.HasPrefix(alg, "DSA"), alg == "DETDSA":
@@ -282,8 +285,11 @@ func TLSVersion(s string) (string, bool) {
 	switch strings.ToUpper(strings.TrimSpace(s)) {
 	case "SSL", "TLS", "DEFAULT":
 		return "", true
-	case "SSLV2", "SSLV2HELLO":
-		return "SSL 2.0", s != "SSLv2Hello"
+	case "SSLV2":
+		return "SSL 2.0", true
+	case "SSLV2HELLO":
+		// Only the old greeting format. It does not switch SSL 2.0 on.
+		return "", false
 	case "SSLV3":
 		return "SSL 3.0", true
 	case "TLSV1", "TLSV1.0":

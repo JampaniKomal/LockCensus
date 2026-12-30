@@ -27,6 +27,13 @@ func (v Variant) OID() string {
 			return ""
 		}
 	case "RSA", "DSA", "ECDSA", "HMAC":
+		// RSA-PSS has one identifier. The hash goes into its parameters.
+		if v.Family == "RSA" && v.Mode == "pss" {
+			return oids["RSA-PSS"]
+		}
+		if v.Family == "RSA" && v.Mode == "oaep" {
+			return oids["RSA-OAEP"]
+		}
 		if v.Hash != "" {
 			return oids[v.Family+"+"+v.Hash]
 		}
@@ -44,7 +51,7 @@ func itoa(n int) string {
 }
 
 var oids = map[string]string{
-	"RSA": "1.2.840.113549.1.1.1", "RSA+MD5": "1.2.840.113549.1.1.4", "RSA+SHA-1": "1.2.840.113549.1.1.5", "RSA+SHA-224": "1.2.840.113549.1.1.14",
+	"RSA": "1.2.840.113549.1.1.1", "RSA-OAEP": "1.2.840.113549.1.1.7", "RSA-PSS": "1.2.840.113549.1.1.10", "RSA+MD5": "1.2.840.113549.1.1.4", "RSA+SHA-1": "1.2.840.113549.1.1.5", "RSA+SHA-224": "1.2.840.113549.1.1.14",
 	"RSA+SHA-256": "1.2.840.113549.1.1.11", "RSA+SHA-384": "1.2.840.113549.1.1.12", "RSA+SHA-512": "1.2.840.113549.1.1.13",
 	"EC": "1.2.840.10045.2.1", "ECDSA": "1.2.840.10045.2.1", "ECDSA+SHA-1": "1.2.840.10045.4.1", "ECDSA+SHA-224": "1.2.840.10045.4.3.1",
 	"ECDSA+SHA-256": "1.2.840.10045.4.3.2", "ECDSA+SHA-384": "1.2.840.10045.4.3.3", "ECDSA+SHA-512": "1.2.840.10045.4.3.4",
@@ -71,6 +78,12 @@ var byOID = sync.OnceValue(func() map[string]Variant {
 	for name, oid := range oids {
 		family, hash, _ := strings.Cut(name, "+")
 		v := Variant{Family: family, Hash: hash}
+		switch name {
+		case "RSA-PSS":
+			v = Variant{Family: "RSA", Use: "signature", Mode: "pss"}
+		case "RSA-OAEP":
+			v = Variant{Family: "RSA", Use: "encryption", Mode: "oaep"}
+		}
 		for _, f := range []string{"ML-KEM", "ML-DSA"} {
 			if set, ok := strings.CutPrefix(name, f+"-"); ok {
 				v = Variant{Family: f, Set: set}

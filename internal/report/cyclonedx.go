@@ -70,6 +70,7 @@ type (
 		Set       string   `json:"parameterSetIdentifier,omitempty"`
 		Curve     string   `json:"curve,omitempty"`
 		Mode      string   `json:"mode,omitempty"`
+		Padding   string   `json:"padding,omitempty"`
 		Functions []string `json:"cryptoFunctions,omitempty"`
 		Classical *int     `json:"classicalSecurityLevel,omitempty"`
 		Quantum   *int     `json:"nistQuantumSecurityLevel,omitempty"`
@@ -215,7 +216,7 @@ func (b *builder) algorithm(v catalog.Variant) string {
 		return ref
 	}
 	b.algorithms[ref] = true
-	p := &algorithm{Primitive: v.Primitive(), Curve: v.Curve, Mode: mode(v), Functions: v.Functions(), Set: v.Set}
+	p := &algorithm{Primitive: v.Primitive(), Curve: v.Curve, Mode: mode(v), Padding: padding(v), Functions: v.Functions(), Set: v.Set}
 	if p.Primitive == "" {
 		p.Primitive = "unknown"
 	}
@@ -235,12 +236,20 @@ func (b *builder) algorithm(v catalog.Variant) string {
 // mode maps to the modes that CycloneDX knows.
 func mode(v catalog.Variant) string {
 	switch v.Mode {
-	case "":
+	case "", "oaep", "pss": // RSA paddings, not block cipher modes
 		return ""
 	case "cbc", "ecb", "ccm", "gcm", "cfb", "ofb", "ctr":
 		return v.Mode
 	}
 	return "other"
+}
+
+// padding names the RSA padding where CycloneDX has a word for it.
+func padding(v catalog.Variant) string {
+	if v.Family == "RSA" && v.Mode == "oaep" {
+		return "oaep"
+	}
+	return ""
 }
 
 // link records which file uses or carries the asset, and lists the places.

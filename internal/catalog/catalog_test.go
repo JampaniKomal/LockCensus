@@ -19,7 +19,10 @@ func TestParse(t *testing.T) {
 		"SHA":                                   "SHA-1",
 		"SHA3-512":                              "SHA3-512",
 		"SHA256withRSA":                         "RSA with SHA-256",
-		"SHA512WITHRSAANDMGF1":                  "RSA with SHA-512",
+		"SHA512WITHRSAANDMGF1":                  "RSA-PSS with SHA-512",
+		"SHA256withRSA/PSS":                     "RSA-PSS with SHA-256",
+		"RSASSA-PSS":                            "RSA-PSS signature",
+		"PS256":                                 "RSA-PSS with SHA-256",
 		"NONEwithRSA":                           "RSA signature",
 		"SHA384withECDSA":                       "ECDSA with SHA-384",
 		"SHA1withDSA":                           "DSA with SHA-1",
@@ -71,6 +74,12 @@ func TestVerdict(t *testing.T) {
 		{Variant{Family: "HMAC", Hash: "MD5"}, Unsafe},
 		{Variant{Family: "MD5"}, Unsafe},
 		{Variant{Family: "ML-KEM", Set: "768"}, QuantumSafe},
+		{Variant{Family: "MD2"}, Unsafe},
+		{Variant{Family: "ECDSA", Curve: "P-192", Hash: "SHA-256"}, Unsafe},
+		{Variant{Family: "ECDH", Curve: "P-192"}, Unsafe},
+		{Variant{Family: "EC", Curve: "P-224"}, Replace},
+		{Variant{Family: "ECDSA", Curve: "P-256"}, Replace},
+		{Variant{Family: "RSA", Mode: "pss", Hash: "SHA-256"}, Replace},
 	}
 	for _, tt := range tests {
 		got, why, _ := tt.v.Verdict()
@@ -112,6 +121,11 @@ func TestOID(t *testing.T) {
 		"AES":                   "",
 		"SHA-256":               "2.16.840.1.101.3.4.2.1",
 		"ML-DSA-65":             "2.16.840.1.101.3.4.3.18",
+		// RFC 8017 appendix C: PSS has one identifier, whatever the hash.
+		"SHA256withRSA/PSS": "1.2.840.113549.1.1.10",
+		"PS512":             "1.2.840.113549.1.1.10",
+		"RSA-OAEP":          "1.2.840.113549.1.1.7",
+		"SHA256withRSA":     "1.2.840.113549.1.1.11",
 	}
 	for in, want := range tests {
 		v, _ := Parse(in)
@@ -128,6 +142,42 @@ func TestCipherSuite(t *testing.T) {
 	} {
 		if CipherSuite(s) != want {
 			t.Errorf("CipherSuite(%q) = %v", s, !want)
+		}
+	}
+}
+
+// MD2 is retired, but it cannot be broken "in seconds" like MD5. The reason
+// shown to the reader must not say so.
+func TestMD2Reason(t *testing.T) {
+	_, why, _ := Variant{Family: "MD2"}.Verdict()
+	if why == "" || why == families["MD5"].Why {
+		t.Errorf("MD2 reason = %q, want its own", why)
+	}
+}
+
+func TestOIDRoundTrip(t *testing.T) {
+	for _, oid := range []string{"1.2.840.113549.1.1.10", "1.2.840.113549.1.1.7"} {
+		v, ok := Parse(oid)
+		if !ok {
+			t.Fatalf("Parse(%s) did not recognise the identifier", oid)
+		}
+		if got := v.OID(); got != oid {
+			t.Errorf("Parse(%s).OID() = %s", oid, got)
+		}
+	}
+}
+
+func TestTLSVersion(t *testing.T) {
+	for in, want := range map[string]string{"TLSv1.2": "TLS 1.2", "SSLv3": "SSL 3.0", "SSLv2": "SSL 2.0"} {
+		if got, ok := TLSVersion(in); !ok || got != want {
+			t.Errorf("TLSVersion(%q) = %q, %v", in, got, ok)
+		}
+	}
+	// SSLv2Hello only allows the old greeting. It does not switch SSL 2.0 on,
+	// whatever the spelling.
+	for _, in := range []string{"SSLv2Hello", "SSLV2HELLO", "sslv2hello"} {
+		if got, ok := TLSVersion(in); ok {
+			t.Errorf("TLSVersion(%q) = %q, want no match", in, got)
 		}
 	}
 }
