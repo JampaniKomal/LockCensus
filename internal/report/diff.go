@@ -91,6 +91,9 @@ func Diff(w io.Writer, old, now *model.Report) {
 	if n := len(now.Limits); n > 0 {
 		p("\nCareful: %s of the new version could not be read, so something may only look removed.", count(n, "part"))
 	}
+	if n := len(old.Limits); n > 0 {
+		p("\nCareful: %s of the old version could not be read, so something may only look new.", count(n, "part"))
+	}
 }
 
 // count writes "1 file" or "3 files".

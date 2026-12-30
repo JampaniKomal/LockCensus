@@ -332,6 +332,12 @@ func TestCompare(t *testing.T) {
 	if !strings.Contains(buf.String(), "1 part of the new version could not be read") {
 		t.Errorf("no warning about unread parts:\n%s", buf.String())
 	}
+	// Unread parts of the old version can make an algorithm look new.
+	buf.Reset()
+	Diff(&buf, now, old)
+	if !strings.Contains(buf.String(), "1 part of the old version could not be read, so something may only look new") {
+		t.Errorf("no warning about unread parts of the old version:\n%s", buf.String())
+	}
 }
 
 func TestReportSurvivesJSON(t *testing.T) {
