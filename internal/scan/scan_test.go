@@ -188,6 +188,42 @@ func TestLockedArchiveIsReported(t *testing.T) {
 	}
 }
 
+// lock marks one file in a ZIP as protected by a password, in the list of
+// contents, which is where readers look.
+func lock(t *testing.T, b []byte, file string) {
+	t.Helper()
+	for i := 0; ; i++ {
+		j := bytes.Index(b[i:], []byte("PK\x01\x02"))
+		if j < 0 {
+			t.Fatalf("%s is not in the archive", file)
+		}
+		i += j
+		n := int(binary.LittleEndian.Uint16(b[i+28:]))
+		if string(b[i+46:i+46+n]) == file {
+			b[i+8] |= 1
+			return
+		}
+	}
+}
+
+// One locked file used to stop the whole archive, so the other files in it,
+// and everything they use, went missing.
+func TestOneLockedFileDoesNotHideTheRest(t *testing.T) {
+	b := zipped(t, map[string][]byte{"a.dll": read(t, "dotnet/Sample.dll"), "secret.txt": []byte("hidden")})
+	lock(t, b, "secret.txt")
+	p := filepath.Join(t.TempDir(), "mixed.zip")
+	if err := os.WriteFile(p, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := scan(t, p)
+	if r.Programs != 1 || len(r.Algorithms) == 0 {
+		t.Errorf("the open file was not read: %d programs, %v", r.Programs, names(r))
+	}
+	if got := notes(r.Limits); !strings.Contains(got, "1 of 2 files in it are protected by a password") {
+		t.Errorf("limits: %q", got)
+	}
+}
+
 func notes(list []model.Note) string {
 	var s []string
 	for _, n := range list {

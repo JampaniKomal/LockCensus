@@ -245,14 +245,26 @@ func (s *scanner) archive(name string, r io.ReaderAt, size int64, depth int, bus
 	}
 	var classes []*zip.File
 	comp := model.Component{File: name, Kind: "archive", Role: "program"}
+	entries, locked := 0, 0
+	defer func() {
+		// One locked file must not hide the others, so only that file is skipped.
+		switch {
+		case locked == 0:
+		case locked == entries:
+			s.limit(name, "protected by a password, so its contents were not read")
+		default:
+			s.limit(name, fmt.Sprintf("%d of %d files in it are protected by a password and were not read", locked, entries))
+		}
+	}()
 	for _, f := range z.File {
 		if f.FileInfo().IsDir() {
 			continue
 		}
+		entries++
 		inner := name + "!/" + strings.TrimPrefix(path.Clean("/"+strings.ReplaceAll(f.Name, "\\", "/")), "/")
 		if f.Flags&1 != 0 {
-			s.limit(name, "protected by a password, so its contents were not read")
-			return
+			locked++
+			continue
 		}
 		if f.UncompressedSize64 > maxFile || f.CompressedSize64 > 0 && f.UncompressedSize64/f.CompressedSize64 > maxRatio && f.UncompressedSize64 > 100<<20 {
 			s.limit(inner, "unpacks to a suspicious size, so it was skipped")
