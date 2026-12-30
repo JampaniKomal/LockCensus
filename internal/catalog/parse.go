@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -278,6 +279,33 @@ var suite = regexp.MustCompile(`^(?:TLS|SSL)_(?:[A-Z0-9]+_)+(?:WITH_)?[A-Z0-9_]+
 // CipherSuite reports whether s is an IANA style TLS cipher suite name.
 func CipherSuite(s string) bool {
 	return suite.MatchString(s) && (strings.Contains(s, "_WITH_") || strings.HasPrefix(s, "TLS_AES_") || strings.HasPrefix(s, "TLS_CHACHA20_"))
+}
+
+// weakSuiteParts are the parts of a cipher suite name that make it unsafe
+// today: no encryption, no authentication, export strength, or a retired
+// cipher or hash.
+var weakSuiteParts = map[string]string{
+	"NULL": "no encryption", "ANON": "no check of who is on the other side", "EXPORT": "export strength", "EXPORT1024": "export strength",
+	"RC4": "RC4", "RC2": "RC2", "DES": "DES", "DES40": "DES", "3DES": "3DES", "IDEA": "IDEA", "MD5": "MD5",
+}
+
+// WeakSuites returns the named cipher suites that are unsafe today, and why.
+func WeakSuites(suites []string) (weak, reasons []string) {
+	for _, s := range suites {
+		bad := false
+		for part := range strings.SplitSeq(strings.ToUpper(s), "_") {
+			if why, ok := weakSuiteParts[part]; ok {
+				bad = true
+				if !slices.Contains(reasons, why) {
+					reasons = append(reasons, why)
+				}
+			}
+		}
+		if bad {
+			weak = append(weak, s)
+		}
+	}
+	return weak, reasons
 }
 
 // TLSVersion reads the protocol names programs use, such as TLSv1.2.

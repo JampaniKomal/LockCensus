@@ -806,6 +806,15 @@ func (s *scanner) mergeProtocols() {
 	for _, p := range byName {
 		slices.SortFunc(p.Evidence, compareEvidence)
 		slices.Sort(p.Suites)
+		if weak, reasons := catalog.WeakSuites(p.Suites); len(weak) > 0 {
+			// A suite the program switches on by name says more than the version.
+			p.Verdict, p.MoveTo = catalog.Unsafe, "TLS 1.3, or TLS 1.2 suites with ECDHE and AES-GCM"
+			names := strings.Join(weak[:min(3, len(weak))], ", ")
+			if len(weak) > 3 {
+				names += fmt.Sprintf(" and %d more", len(weak)-3)
+			}
+			p.Why = fmt.Sprintf("It switches on cipher suites that are unsafe today, because of %s: %s.", list(reasons), names)
+		}
 		s.report.Protocols = append(s.report.Protocols, *p)
 	}
 	slices.SortFunc(s.report.Protocols, func(a, b model.Protocol) int { return strings.Compare(a.Version, b.Version) })

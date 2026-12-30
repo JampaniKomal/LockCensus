@@ -17,6 +17,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/JampaniKomal/LockCensus/internal/catalog"
 	"github.com/JampaniKomal/LockCensus/internal/model"
 )
 
@@ -331,5 +332,27 @@ func TestLinksOutsideAreListed(t *testing.T) {
 	}
 	if strings.Contains(got, "same.txt") {
 		t.Errorf("a link inside the folder is listed:\n%s", got)
+	}
+}
+
+// A program that switches on an RC4 suite by name was only told "depends".
+func TestWeakCipherSuiteIsUnsafe(t *testing.T) {
+	s := &scanner{report: &model.Report{}}
+	e := model.Evidence{Level: model.Used, File: "app.jar", What: "SSLSocket.setEnabledCipherSuites"}
+	s.tls = []tlsProof{{suite: "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", e: e}, {suite: "SSL_RSA_WITH_RC4_128_MD5", e: e}}
+	s.mergeProtocols()
+	if len(s.report.Protocols) != 1 {
+		t.Fatalf("protocols: %+v", s.report.Protocols)
+	}
+	p := s.report.Protocols[0]
+	if p.Verdict != catalog.Unsafe || !strings.Contains(p.Why, "SSL_RSA_WITH_RC4_128_MD5") || strings.Contains(p.Why, "GCM") {
+		t.Errorf("verdict %q, why %q", p.Verdict, p.Why)
+	}
+	// Good suites alone keep the old answer.
+	s = &scanner{report: &model.Report{}}
+	s.tls = []tlsProof{{suite: "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", e: e}}
+	s.mergeProtocols()
+	if p := s.report.Protocols[0]; p.Verdict == catalog.Unsafe {
+		t.Errorf("a good suite is unsafe: %q", p.Why)
 	}
 }

@@ -1,6 +1,9 @@
 package catalog
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestParse(t *testing.T) {
 	tests := map[string]string{
@@ -179,5 +182,18 @@ func TestTLSVersion(t *testing.T) {
 		if got, ok := TLSVersion(in); ok {
 			t.Errorf("TLSVersion(%q) = %q, want no match", in, got)
 		}
+	}
+}
+
+func TestWeakSuites(t *testing.T) {
+	weak, reasons := WeakSuites([]string{
+		"TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", "TLS_AES_256_GCM_SHA384", "TLS_RSA_WITH_AES_128_CBC_SHA",
+		"SSL_RSA_WITH_RC4_128_MD5", "TLS_RSA_WITH_3DES_EDE_CBC_SHA", "TLS_DH_anon_WITH_AES_128_CBC_SHA", "TLS_RSA_WITH_NULL_SHA256", "SSL_RSA_EXPORT_WITH_DES40_CBC_SHA",
+	})
+	if want := []string{"SSL_RSA_WITH_RC4_128_MD5", "TLS_RSA_WITH_3DES_EDE_CBC_SHA", "TLS_DH_anon_WITH_AES_128_CBC_SHA", "TLS_RSA_WITH_NULL_SHA256", "SSL_RSA_EXPORT_WITH_DES40_CBC_SHA"}; !slices.Equal(weak, want) {
+		t.Errorf("weak = %q, want %q", weak, want)
+	}
+	if !slices.Contains(reasons, "RC4") || !slices.Contains(reasons, "no encryption") {
+		t.Errorf("reasons = %q", reasons)
 	}
 }
